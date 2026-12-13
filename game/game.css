@@ -73,18 +73,22 @@ button { font-family: 'Poppins', sans-serif; border: none; cursor: pointer; -web
   z-index: 45;
   font-family: 'Poppins', sans-serif;
   font-weight: 900;
-  font-size: clamp(34px, 9.5vw, 84px);
-  letter-spacing: 2px;
+  font-size: clamp(40px, 11vw, 94px);
+  letter-spacing: 2.5px;
   color: #FFD34D;
-  text-shadow: 0 0 26px rgba(255, 211, 77, 0.75), 0 4px 0 rgba(0, 0, 0, 0.55), 0 0 3px rgba(0, 0, 0, 0.8);
+  -webkit-text-stroke: 3.5px #2A1600;
+  paint-order: stroke fill;
+  text-shadow: 0 5px 0 #2A1600, 0 8px 18px rgba(0, 0, 0, 0.75), 0 0 28px rgba(255, 211, 77, 0.78);
   opacity: 0;
   pointer-events: none;
   white-space: nowrap;
   will-change: transform, opacity;
 }
 .wave-banner.boss-wave {
-  color: #FF3C28;
-  text-shadow: 0 0 26px rgba(255, 60, 40, 0.75), 0 4px 0 rgba(0, 0, 0, 0.55), 0 0 3px rgba(0, 0, 0, 0.8);
+  color: #FF453A;
+  -webkit-text-stroke: 3.5px #2E0503;
+  paint-order: stroke fill;
+  text-shadow: 0 5px 0 #2E0503, 0 8px 20px rgba(0, 0, 0, 0.82), 0 0 32px rgba(255, 60, 40, 0.85);
 }
 .wave-banner.show {
   animation: waveBannerPlay 1.8s cubic-bezier(0.22, 0.9, 0.24, 1) forwards;
@@ -149,6 +153,39 @@ button { font-family: 'Poppins', sans-serif; border: none; cursor: pointer; -web
 .hud-center { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 14px; }
 .hud-wave-label { font-family: 'Poppins', sans-serif; font-weight: 800; letter-spacing: 2px; color: #EAF6E4; text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
 .hud-wave-label span { color: #7ED321; }
+
+
+.hud-best-sub {
+  font-family: 'Poppins', sans-serif;
+  font-weight: 800;
+  font-size: 0.68rem;
+  letter-spacing: 1.2px;
+  color: #B4CEB0;
+  margin-top: 0;
+  margin-bottom: 2px;
+}
+.hud-best-sub span {
+  color: #FFD34D;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+.hp-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  max-width: 260px;
+}
+.hp-pct {
+  font-family: 'Poppins', sans-serif;
+  font-weight: 800;
+  font-size: 0.74rem;
+  color: #EAF6E4;
+  min-width: 36px;
+  text-align: left;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  flex-shrink: 0;
+}
 
 .hp-bar-track { width: 100%; max-width: 220px; height: 11px; border-radius: 7px; background: rgba(0,0,0,0.45); border: 2px solid rgba(0,0,0,0.55); overflow: hidden; box-shadow: inset 0 2px 3px rgba(0,0,0,0.5); }
 .hp-bar-fill { height: 100%; width: 100%; border-radius: 5px; background: linear-gradient(180deg, #9BE85A, #4CAF2E); transition: width 0.2s ease, background 0.25s ease; }
@@ -384,7 +421,6 @@ button { font-family: 'Poppins', sans-serif; border: none; cursor: pointer; -web
   text-align: center;
   transition: border-color 0.2s ease, background 0.2s ease;
 }
-.hull-item.selected { border-color: rgba(255,211,77,0.7); background: rgba(255,211,77,0.08); box-shadow: 0 0 16px rgba(255,211,77,0.25); }
 .hull-item canvas { display: block; }
 .hull-item-name { font-family: 'Poppins', sans-serif; font-weight: 800; font-size: 0.62rem; letter-spacing: 1px; color: #EAF6E4; }
 .hull-item-desc { font-size: 0.6rem; color: #B9CDB4; font-weight: 600; line-height: 1.3; min-height: 38px; }
@@ -572,7 +608,6 @@ button { font-family: 'Poppins', sans-serif; border: none; cursor: pointer; -web
 .act-big:active { box-shadow: 0 6px 18px rgba(0,0,0,0.45), 0 0 30px rgba(255,211,77,0.55); }
 .act-small { transition: transform 0.12s ease; }
 .hull-item { will-change: transform; transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease; }
-.hull-item.selected { transform: translateY(-2px); }
 .gold-dot { animation: goldTwinkle 2s ease-in-out infinite; }
 @keyframes goldTwinkle { 0%, 100% { box-shadow: 0 0 6px rgba(255,211,77,0.7); } 50% { box-shadow: 0 0 12px rgba(255,211,77,1); } }
 
@@ -590,7 +625,7 @@ button { font-family: 'Poppins', sans-serif; border: none; cursor: pointer; -web
   background-image: none;
 }
 
-.howto-card, .result-cell, .stat-chip, .settings-card, .modal-card, .shop-item, .hull-item {
+.howto-card, .result-cell, .stat-chip, .settings-card, .modal-card, .shop-item {
   background-color: rgba(20, 28, 22, 0.55);
   background-image: linear-gradient(160deg, rgba(255,255,255,0.06), rgba(255,255,255,0.01));
   border: 1px solid rgba(126,211,33,0.22);
@@ -599,13 +634,6 @@ button { font-family: 'Poppins', sans-serif; border: none; cursor: pointer; -web
   -webkit-backdrop-filter: blur(14px);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 24px rgba(0,0,0,0.45);
 }
-.hull-item.selected {
-  border-color: #00C853;
-  border-width: 2px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 0 1px rgba(0,200,83,0.55), 0 0 12px rgba(0,200,83,0.22);
-  background-color: rgba(0,200,83,0.07);
-}
-
 .game-promo-badge {
   border: 1px solid rgba(255,211,77,0.55);
   box-shadow: 0 0 18px rgba(255,211,77,0.35);
@@ -715,79 +743,7 @@ button { font-family: 'Poppins', sans-serif; border: none; cursor: pointer; -web
 }
 .howto-scroll li { padding: 2px 0; }
 
-/* ---------- Character selection carousel ---------- */
-.hero-carousel {
-  position: relative;
-  width: 100%;
-  max-width: 100%;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.hero-carousel .hull-list {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
-  scroll-snap-type: x mandatory;
-  gap: 14px;
-  padding: 18px 44% 8px;
-  -webkit-overflow-scrolling: touch;
-}
-.hero-carousel-modal .hull-list { padding: 18px 22% 8px; }
-.hero-carousel .hull-list {
-  scroll-behavior: smooth;
-  overscroll-behavior-x: contain;
-  backface-visibility: hidden;
-}
-.hero-carousel .hull-item {
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-  contain: layout paint;
-  touch-action: manipulation;
-  cursor: pointer;
-  transform: translateZ(0) scale(0.82);
-  opacity: 0.45;
-  filter: saturate(0.7);
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  /* Filter is intentionally excluded from the transition: animating it can
-     trigger expensive raster work on mobile GPUs during a swipe/select. */
-  transition: transform 180ms cubic-bezier(0.22,0.9,0.24,1), opacity 180ms ease, box-shadow 180ms ease;
-}
-.hero-carousel .hull-item.centered {
-  transform: translateZ(0) scale(1.06);
-  opacity: 1;
-  filter: saturate(1);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 0 0 1px rgba(126,211,33,0.3), 0 0 16px rgba(126,211,33,0.25);
-}
-/* Identical timing must apply everywhere the carousel appears (Barracks and
-   the Pre-Battle modal). Without this, the higher-specificity #screen-shop
-   card-transition rule below silently overrides the tuned easing above only
-   inside the Barracks screen, causing the two carousels to animate/feel
-   differently (jerkier scale, no opacity fade) for the same interaction. */
-#screen-shop .hero-carousel .hull-item {
-  transition: transform 180ms cubic-bezier(0.22,0.9,0.24,1), opacity 180ms ease, box-shadow 180ms ease;
-}
-.carousel-arrow {
-  flex: 0 0 auto;
-  width: 36px; height: 36px;
-  border-radius: 50%;
-  background: rgba(255,255,255,0.07);
-  border: 1px solid rgba(255,255,255,0.16);
-  color: #EAF6E4;
-  font-size: 0.9rem;
-  display: flex; align-items: center; justify-content: center;
-  backdrop-filter: blur(8px);
-  z-index: 2;
-}
-.carousel-arrow:active { transform: scale(0.88); }
-.carousel-arrow:disabled { opacity: 0.28; pointer-events: none; }
-.carousel-dots { display: flex; justify-content: center; gap: 6px; margin-top: -4px; }
-.carousel-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.2); transition: background 0.2s ease, transform 0.2s ease; }
-.carousel-dot.active { background: linear-gradient(90deg, #FFD34D, #7ED321); transform: scale(1.35); }
+/* Character selection carousel styles live in game/carousel/carousel.css */
 
 /* ---------- Confirmation modal card sizing (used by reset-data confirm) ---------- */
 .exit-modal-card { max-width: 340px; }
@@ -885,15 +841,11 @@ button { font-family: 'Poppins', sans-serif; border: none; cursor: pointer; -web
    Same glassmorphic transparency as .modal-card / .hull-item everywhere
    else — champion cards, upgrade cards, and tabs all share one visual
    language between the Barracks screen and the Pre-Battle select modal. */
-#screen-shop .hull-item,
 #screen-shop .shop-item {
   background-color: rgba(20, 28, 22, 0.55);
   background-image: linear-gradient(160deg, rgba(255,255,255,0.06), rgba(255,255,255,0.01));
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-}
-#screen-shop .hull-item.selected {
-  background-color: rgba(0,200,83,0.07);
 }
 #screen-shop .shop-item-icon,
 #screen-shop .stat-chip {
@@ -903,16 +855,10 @@ button { font-family: 'Poppins', sans-serif; border: none; cursor: pointer; -web
   -webkit-backdrop-filter: none;
 }
 #screen-shop .shop-tab.active,
-#screen-shop .hull-select-btn.active {
-  background: linear-gradient(90deg, #FFD34D 0%, #7ED321 100%);
-  background-image: none;
-  color: #17240F;
-  opacity: 1;
-}
 #screen-shop .shop-buy-btn:disabled { background-color: #1c241d; background-image: none; }
 
 /* Barracks UI polish */
-#screen-shop .shop-item, #screen-shop .hull-item {
+#screen-shop .shop-item {
   border-radius: 16px;
   transition: border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
 }
@@ -1007,11 +953,6 @@ body {
 #screen-shop .stat-chip-value { font-size: 1.55rem; }
 
 /* Champion cards & upgrade rows: gold/emerald selection state, elixir hint on locked tiers */
-.hull-item.selected {
-  border-color: var(--coc-gold);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 0 1px rgba(255,200,0,0.55), 0 0 16px rgba(255,200,0,0.3);
-  background-color: rgba(255,200,0,0.07);
-}
 .hull-select-btn.active, .shop-tab.active, .btn-toggle.active {
   background: linear-gradient(90deg, var(--coc-gold-light), var(--coc-gold) 60%, var(--coc-gold-dark));
   color: #2A1B00;
@@ -1098,65 +1039,6 @@ html, body, #game-app {
 .vol-percent { min-width: 44px; text-align: right; }
 
 
-/* ============================================================
-   FINAL PATCH — Barracks champion carousel mirrors the
-   START THE GAME / PRE-BATTLE champion selector exactly.
-   Keep both cards and selected controls on the same glass UI
-   language: opacity, border, blur, gradient and active state.
-   ============================================================ */
-#screen-shop .hero-carousel .hull-item,
-#hero-select-carousel .hull-item {
-  background-color: rgba(20, 28, 22, 0.55);
-  background-image: linear-gradient(160deg, rgba(255,255,255,0.06), rgba(255,255,255,0.01));
-  border: 1px solid rgba(126,211,33,0.22);
-  border-radius: 18px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 24px rgba(0,0,0,0.45);
-}
-#screen-shop .hero-carousel .hull-item.selected,
-#hero-select-carousel .hull-item.selected {
-  border-color: var(--coc-gold);
-  border-width: 2px;
-  background-color: rgba(255,200,0,0.07);
-  background-image: linear-gradient(160deg, rgba(255,255,255,0.08), rgba(255,200,0,0.035));
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 0 1px rgba(255,200,0,0.55), 0 0 16px rgba(255,200,0,0.30);
-}
-#screen-shop .hero-carousel .hull-select-btn,
-#hero-select-carousel .hull-select-btn {
-  background: rgba(255,255,255,0.06);
-  background-image: linear-gradient(160deg, rgba(255,255,255,0.07), rgba(255,255,255,0.01));
-  border: 1px solid rgba(255,255,255,0.12);
-  color: #C9D9C4;
-  border-radius: 10px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 12px rgba(0,0,0,0.22);
-}
-#screen-shop .hero-carousel .hull-select-btn.active,
-#hero-select-carousel .hull-select-btn.active {
-  background: linear-gradient(90deg, var(--coc-gold-light), var(--coc-gold) 60%, var(--coc-gold-dark));
-  background-image: linear-gradient(90deg, var(--coc-gold-light), var(--coc-gold) 60%, var(--coc-gold-dark));
-  border: 1px solid rgba(255,255,255,0.4);
-  color: #2A1B00;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 0 16px rgba(255,200,0,0.4);
-}
-
-
-/* ---------- Final carousel performance + touch polish ---------- */
-.hero-carousel .hull-list {
-  contain: layout paint;
-  overscroll-behavior-x: contain;
-  touch-action: pan-x;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 50%;
-  scrollbar-width: none;
-}
-.hull-item canvas,
-.hull-item-name,
-.hull-item-desc {
-  pointer-events: none;
-}
 .reset-hold-btn {
   touch-action: none;
   -webkit-user-select: none;
@@ -1165,4 +1047,160 @@ html, body, #game-app {
 .reset-fill {
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
+}
+
+/* ---------- Keyboard Shortcut Badges & Responsive Desktop Layout ---------- */
+.act-key {
+  display: none;
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFD34D;
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.56rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.3px;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100dvh;
+    background: radial-gradient(circle at 50% 30%, #0d2414 0%, #030b06 100%);
+  }
+
+  #game-app {
+    max-width: min(1080px, 96vw);
+    height: min(860px, 94dvh);
+    margin: auto;
+    border-radius: 22px;
+    border: 1px solid rgba(255, 211, 77, 0.22);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  }
+
+  .screen-inner {
+    max-width: 540px;
+    gap: 16px;
+  }
+
+  #screen-shop .screen-inner {
+    max-width: 760px;
+  }
+
+  #screen-shop .shop-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .modal-card {
+    max-width: 520px;
+  }
+
+  .howto-viewport {
+    max-height: 220px;
+  }
+
+  .hud {
+    padding: 16px 22px;
+  }
+
+  .hud-bar {
+    max-width: 320px;
+  }
+}
+
+@media (min-width: 1200px) {
+  #game-app {
+    max-width: 1240px;
+    height: min(880px, 92dvh);
+  }
+
+  #screen-shop .screen-inner {
+    max-width: 840px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  #touch-zone,
+  .touch-zone {
+    display: none !important;
+  }
+
+  #action-cluster {
+    right: 20px;
+    bottom: 20px;
+    transform: scale(0.9);
+    transform-origin: bottom right;
+  }
+
+  .act-key {
+    display: inline-block;
+  }
+}
+
+/* ============================================================
+   CLASH OF CLANS UI POLISH & 120FPS COMPOSITOR OPTIMIZATION
+   ============================================================ */
+.hud {
+  contain: layout style;
+}
+.hud-left {
+  background: linear-gradient(160deg, rgba(22, 32, 24, 0.78), rgba(10, 16, 12, 0.82));
+  border: 1.5px solid rgba(255, 200, 0, 0.32);
+  border-radius: 14px;
+  padding: 6px 11px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.hud-center {
+  background: linear-gradient(160deg, rgba(22, 32, 24, 0.72), rgba(10, 16, 12, 0.78));
+  border: 1.5px solid rgba(126, 211, 33, 0.28);
+  border-radius: 14px;
+  padding: 6px 12px 7px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.38);
+}
+
+/* Remove expensive per-frame canvas backdrop-blur during 120fps gameplay */
+.icon-btn,
+.act-btn {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.icon-btn {
+  background: linear-gradient(180deg, rgba(42, 54, 44, 0.92), rgba(18, 26, 20, 0.94));
+  border: 2px solid rgba(255, 200, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.action-cluster {
+  contain: layout style;
+}
+.act-btn {
+  background: radial-gradient(circle at 35% 28%, rgba(132, 224, 48, 0.45) 0%, rgba(18, 48, 16, 0.9) 75%);
+  border: 2.5px solid rgba(126, 211, 33, 0.72);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), 0 5px 14px rgba(0, 0, 0, 0.5);
+  will-change: transform;
+}
+.act-big {
+  background: radial-gradient(circle at 35% 28%, rgba(255, 211, 77, 0.52) 0%, rgba(56, 30, 4, 0.92) 75%);
+  border: 2.5px solid rgba(255, 200, 0, 0.85);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 6px 16px rgba(0, 0, 0, 0.52), 0 0 18px rgba(255, 200, 0, 0.3);
+}
+
+/* Richer Clash-style beveled borders on menus & result cards */
+.howto-card, .result-cell, .stat-chip, .settings-card, .modal-card {
+  border: 1.5px solid rgba(255, 200, 0, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 10px 24px rgba(0, 0, 0, 0.48);
+}
+.screen-heading {
+  -webkit-text-stroke: 1.5px rgba(15, 24, 14, 0.85);
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 211, 77, 0.18);
 }

@@ -17,7 +17,6 @@
 
     var initialLoadDone = false;
     var hideTimer = null;
-    var idleTimer = null;
     var scrollLockActive = false;
 
     // ---- Scroll lock (initial load + network-error overlay states) ----------------
@@ -72,8 +71,7 @@
 
     function showPreloader(msg) {
         clearTimeout(hideTimer);
-        clearTimeout(idleTimer);
-        preloader.classList.remove("preloader-idle", "preloader-hidden");
+        preloader.classList.remove("preloader-hidden");
         setStatus(msg || "");
         lockScroll();
     }
@@ -84,11 +82,6 @@
             preloader.classList.add("preloader-hidden");
             setStatus("");
             unlockScroll();
-            // Once the fade-out has finished, freeze the wave animation: infinite SVG-mask
-            // animations otherwise keep ticking behind the finished page for the whole session.
-            idleTimer = setTimeout(function () {
-                preloader.classList.add("preloader-idle");
-            }, 500);
         }, delay || 0);
     }
 
@@ -105,22 +98,12 @@
         window.addEventListener("load", completeInitialLoad);
         // Safety net: never trap the user on the loader indefinitely if some third-party
         // asset (e.g. an external logo image) hangs — reveal the site after 8s regardless.
-        setTimeout(completeInitialLoad, 8000);
+        setTimeout(completeInitialLoad, 6000);
     }
 
-    // B. Network status handling — re-trigger the loader on a genuine connectivity drop,
-    // and dismiss it again once the connection is confirmed back.
-    window.addEventListener("offline", function () {
-        if (!initialLoadDone) return; // already showing during first load — nothing to do
-        showPreloader("Connection lost — waiting to reconnect...");
-    });
+    // Preloader is strictly for initial page load only — never re-triggered on offline/online.
 
-    window.addEventListener("online", function () {
-        if (!initialLoadDone) return;
-        setStatus("Back online");
-        hidePreloader(500);
-    });
-
+    window.TZeroneLoader = { show: showPreloader, hide: hidePreloader, lockScroll: lockScroll, unlockScroll: unlockScroll };
 })();
 
 /* =====================================================================================
@@ -180,10 +163,11 @@ function unlockBodyScroll() {
       markup) shared across every feature module below.
 ===================================================================================== */
 
-let formStagingCache = { name: '', age: '', countryDialCode: '+880', phoneNumber: '', gameId: '' };
+const DEFAULT_COUNTRY_CODE = '+880';
+const DEFAULT_COUNTRY_FLAG = '🇧🇩';
+let formStagingCache = { name: '', age: '', countryFlag: DEFAULT_COUNTRY_FLAG, countryDialCode: DEFAULT_COUNTRY_CODE, phoneNumber: '', gameId: '' };
 let activeFirestoreSubmissionsSnapshot = [];
 let activeFirestoreWinnerHistorySnapshot = [];
-let activeArchiveSnapshot = [];
 let activePastPrizesData = [];
 let liveEventStatus = "open";
 let registrationWindowExpired = false;
@@ -194,38 +178,57 @@ let currentEventEndsAt = null; // null = no deployed countdown (manual mode or s
 let dashboardSortState = 1;
 
 const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-const DEFAULT_PRIZE_IMAGE = "";
 const DEFAULT_PRIZE_CAPTION = "Loading prize details...";
-const GIVEAWAY_DEFAULT_IMAGE = "https://raw.githubusercontent.com/TARHIT-T0SVX/All-image-t-z/refs/heads/main/gift_giveaway_bb.png";
-const GIVEAWAY_ENDED_IMAGE = "https://raw.githubusercontent.com/TARHIT-T0SVX/All-image-t-z/refs/heads/main/event_end_bb.png";
-const DASH_MASCOT_REGISTERED = "https://raw.githubusercontent.com/TARHIT-T0SVX/All-image-t-z/refs/heads/main/barbarian_thumbsup.png";
-const DASH_MASCOT_WINNERS = "https://raw.githubusercontent.com/TARHIT-T0SVX/All-image-t-z/refs/heads/main/barbarian_holding_prize.png";
+const GIVEAWAY_DEFAULT_IMAGE = window.TZAssets ? window.TZAssets.getImage("giveawayDefault") : "assets/images/gift_giveaway_bb.png";
+const GIVEAWAY_ENDED_IMAGE = window.TZAssets ? window.TZAssets.getImage("giveawayEnded") : "assets/images/event_end_bb.png";
+const DASH_MASCOT_REGISTERED = window.TZAssets ? window.TZAssets.getImage("barbarianThumbsup") : "assets/images/barbarian_thumbsup.png";
+const DASH_MASCOT_WINNERS = window.TZAssets ? window.TZAssets.getImage("barbarianHoldingPrize") : "assets/images/barbarian_holding_prize.png";
+const GAME_FEATURED_IMAGE = window.TZAssets ? window.TZAssets.getImage("gameFeatured") : "assets/images/clash_blade_official_icon_T01.jpeg";
 
-// Preload dashboard tab mascots so switching tabs never has to wait on a network fetch —
-// this is what makes the Registered/Winners header swap feel instant (0ms) instead of popping in.
-function preloadDashboardMascots() {
-    [DASH_MASCOT_REGISTERED, DASH_MASCOT_WINNERS].forEach(url => {
-        const img = new Image();
-        img.src = url;
+function preloadAssetWithFallback(localUrl, key) {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+        if (typeof img.decode === "function") img.decode().catch(() => {});
+    };
+    img.onerror = () => {
+        if (img.dataset.fbApplied || !window.TZAssets) return;
+        img.dataset.fbApplied = "1";
+        img.src = window.TZAssets.getImageFallback(key);
+    };
+    img.src = localUrl;
+}
+
+function preloadAllHeroAssets() {
+    const keys = [
+        "logo",
+        "giveawayDefault",
+        "giveawayEnded",
+        "barbarianThinking",
+        "submittedThumbsup",
+        "barbarianThumbsup",
+        "barbarianHoldingPrize",
+        "gameFeatured"
+    ];
+    keys.forEach((key) => {
+        const url = window.TZAssets ? window.TZAssets.getImage(key) : "";
+        if (url) preloadAssetWithFallback(url, key);
     });
 }
 
-// The Game tab's featured "CLASH BLADE" banner previously only started downloading the
-// moment the Game tab became active, which is exactly when the user is looking straight
-// at the empty frame waiting for it. Same background-cache technique as the mascot
-// preload above: fire a plain Image() request for the same URL the real
-// <img id="game-featured-image"> in the Game tab uses, while the user is still browsing
-// Home/Dashboard. The browser's HTTP image cache then serves that exact URL instantly
-// (no network round-trip, no layout shift, no blank placeholder) the moment the Game
-// tab's <img> is actually painted.
-const GAME_FEATURED_IMAGE = "https://raw.githubusercontent.com/TARHIT-T0SVX/All-image-t-z/refs/heads/main/Game/clash_blade_official_icon_T01.jpeg";
-function preloadGameAssets() {
-    const img = new Image();
-    img.src = GAME_FEATURED_IMAGE;
+function preloadDashboardMascots() {
+    preloadAssetWithFallback(DASH_MASCOT_REGISTERED, "barbarianThumbsup");
+    preloadAssetWithFallback(DASH_MASCOT_WINNERS, "barbarianHoldingPrize");
 }
 
+function preloadGameAssets() {
+    preloadAssetWithFallback(GAME_FEATURED_IMAGE, "gameFeatured");
+}
+
+// Dashboard tab-based character overlay (Register vs Winner tab)
+
 // Shared fallback icon markup for any prize image slot with no uploaded image — mirrors the Creator Badge placeholder icon.
-const IMAGE_PLACEHOLDER_SVG_MARKUP = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><g stroke-width="0"/><g stroke-linecap="round" stroke-linejoin="round"/><g><path fill-rule="evenodd" clip-rule="evenodd" d="M6.205 3h11.59c1.114 0 1.519.116 1.926.334.407.218.727.538.945.945.218.407.334.811.334 1.926v7.51l-4.391-4.053a1.5 1.5 0 0 0-2.265.27l-3.13 4.695-2.303-1.48a1.5 1.5 0 0 0-1.96.298L3.005 18.15A12.98 12.98 0 0 1 3 17.795V6.205c0-1.115.116-1.519.334-1.926.218-.407.538-.727.945-.945C4.686 3.116 5.09 3 6.205 3zm9.477 8.53L21 16.437v1.357c0 1.114-.116 1.519-.334 1.926a2.272 2.272 0 0 1-.945.945c-.407.218-.811.334-1.926.334H6.205c-1.115 0-1.519-.116-1.926-.334a2.305 2.305 0 0 1-.485-.345L8.2 15.067l2.346 1.508a1.5 1.5 0 0 0 2.059-.43l3.077-4.616zM7.988 6C6.878 6 6 6.832 6 7.988 6 9.145 6.879 10 7.988 10 9.121 10 10 9.145 10 7.988 10 6.832 9.121 6 7.988 6z" fill="#ffffff"/></g></svg>`;
+const IMAGE_PLACEHOLDER_SVG_MARKUP = `<img src="assets/svg/image-placeholder.svg" alt="">`;
 
 /* =====================================================================================
    IMAGE LOAD RETRY / BACKOFF
@@ -287,7 +290,10 @@ window.handleTzImageError = function(imgEl) {
         const placeholder = document.createElement("div");
         placeholder.className = "prize-fallback-placeholder" + (imgEl.classList.contains("see-more-img") ? " see-more-img" : "");
         placeholder.innerHTML = IMAGE_PLACEHOLDER_SVG_MARKUP;
-        if (imgEl.parentNode) imgEl.replaceWith(placeholder);
+        if (imgEl.parentNode) {
+            imgEl.parentNode.classList.remove("has-shine");
+            imgEl.replaceWith(placeholder);
+        }
     }
 };
 
@@ -349,19 +355,17 @@ window.customAlert = function(title, message, type = 'info') {
         msgEl.innerText = message;
 
         let iconSvg = '';
-        if (type === 'error') iconSvg = `<svg viewBox="0 0 24 24" width="48" height="48" fill="#FF3B30"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`;
-        else if (type === 'success') iconSvg = `<svg viewBox="0 0 24 24" width="48" height="48" fill="#39FF14"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`;
-        else iconSvg = `<svg viewBox="0 0 24 24" width="48" height="48" fill="#00A8FF"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`;
+        if (type === 'error') iconSvg = `<img src="assets/svg/alert-error.svg" alt="" width="48" height="48">`;
+        else if (type === 'success') iconSvg = `<img src="assets/svg/alert-success.svg" alt="" width="48" height="48">`;
+        else iconSvg = `<img src="assets/svg/alert-info.svg" alt="" width="48" height="48">`;
         iconEl.innerHTML = iconSvg;
 
         btnContainer.innerHTML = `<button class="btn btn-secondary-soft btn-sm" id="popup-ok-btn" style="width:100%">UNDERSTOOD</button>`;
-        // Only release the scroll lock if this dialog is the one that acquired it.
-        const lockedHere = overlay.classList.contains("hidden");
-        if (lockedHere) lockBodyScroll();
+        if (overlay.classList.contains("hidden")) lockBodyScroll();
         overlay.classList.remove("hidden");
 
         document.getElementById("popup-ok-btn").onclick = () => {
-            if (lockedHere) unlockBodyScroll();
+            unlockBodyScroll();
             overlay.classList.add("hidden");
             resolve();
         };
@@ -383,15 +387,14 @@ window.customConfirm = function(title, message) {
         boxEl.className = `modal-box-card custom-popup-card popup-warning`;
         titleEl.innerText = title;
         msgEl.innerText = message;
-        iconEl.innerHTML = `<svg viewBox="0 0 24 24" width="48" height="48" fill="#FFD200"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`;
+        iconEl.innerHTML = `<img src="assets/svg/alert-warning.svg" alt="" width="48" height="48">`;
 
         btnContainer.innerHTML = `<button class="btn btn-secondary-soft" id="popup-cancel-btn">CANCEL</button><button class="btn btn-action-green btn-success-action" id="popup-confirm-btn">CONFIRM</button>`;
-        const lockedHere = overlay.classList.contains("hidden");
-        if (lockedHere) lockBodyScroll();
+        if (overlay.classList.contains("hidden")) lockBodyScroll();
         overlay.classList.remove("hidden");
 
         const settle = (result) => {
-            if (lockedHere) unlockBodyScroll();
+            unlockBodyScroll();
             overlay.classList.add("hidden");
             resolve(result);
         };
@@ -412,9 +415,11 @@ document.addEventListener("DOMContentLoaded", () => {
     setupSliderObserver();
     populateCountryList(countryDataList);
     updateBottomNavState("page-home");
+    preloadAllHeroAssets();
     preloadDashboardMascots();
     preloadGameAssets();
     setupKeyboardAvoidance();
+    initHomeSocialMarquee();
 
     // Resolve the event status instantly from the last-known cache (synchronous, no network
     // wait) so the hero section reveals already-correct on first paint instead of showing the
@@ -428,10 +433,9 @@ document.addEventListener("DOMContentLoaded", () => {
         updateEventUiState();
     }
 
-    // The Firebase module has already executed by DOMContentLoaded, so connect straight away
-    // (no artificial delay). "firebase-bridge-ready" covers the rare case where it resolves later.
-    window.addEventListener("firebase-bridge-ready", bootFirestoreLiveConnections);
-    bootFirestoreLiveConnections();
+    setTimeout(() => {
+        bootFirestoreLiveConnections();
+    }, 500);
 
     // Native browser connectivity signals — used only to nudge a re-check and
     // refresh the offline indicator; the Firestore SDK handles its own retry/queue.
@@ -457,7 +461,7 @@ document.addEventListener("DOMContentLoaded", () => {
 function registerAppServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
     window.addEventListener("load", () => {
-        navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(err => {
+        navigator.serviceWorker.register("sw.js").catch(err => {
             // Non-fatal: the app already works fully online without it, and the
             // localStorage fallback still covers stale-data-while-offline.
             console.warn("Service worker registration failed:", err);
@@ -480,15 +484,10 @@ function restrictToNumericKeydown(e) {
 // user never even sees a disallowed character (e.g. "#", "@", "-") flash into the Game ID
 // field before being sanitized. Paste and IME input are still caught by sanitizeGameIdInput.
 function restrictGameIdKeydown(e) {
-    // Mobile keyboards (Gboard/iOS) report composing keystrokes as "Unidentified"/keyCode 229.
-    // Calling preventDefault() on those breaks the IME composition and wipes typed text,
-    // so they are left alone and cleaned up afterwards by sanitizeGameIdInput.
-    if (e.isComposing || e.keyCode === 229 || e.key === "Unidentified" || e.key === "Process") return;
-    const allowedKeys = ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Tab", "Home", "End", "Enter"];
+    const allowedKeys = ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Tab", "Home", "End"];
     if (allowedKeys.includes(e.key)) return;
     if (e.ctrlKey || e.metaKey) return;
-    // Only letters and numbers are accepted: spaces, periods and symbols are blocked outright.
-    if (!/^[a-zA-Z0-9]$/.test(e.key)) { e.preventDefault(); }
+    if (!/^[a-zA-Z0-9 ]$/.test(e.key)) { e.preventDefault(); }
 }
 
 // Real-time sanitizer for the Game ID field (covers typing, IME input, and paste):
@@ -496,37 +495,14 @@ function restrictGameIdKeydown(e) {
 // - Strips anything that isn't A-Z, 0-9, a space, or "#"
 // - Collapses any number/position of "#" characters down to exactly one, forced to the front
 // - Caps the total length (including the leading "#") at 16 characters
-function normalizeGameId(text) {
-    // Game IDs are letters and numbers only: spaces, periods and every other symbol are removed.
-    const cleaned = String(text).toUpperCase().replace(/[^A-Z0-9]/g, "");
-    return ("#" + cleaned).slice(0, 16);
-}
-
-function applyGameIdSanitize(input) {
-    const before = input.value;
-    const result = normalizeGameId(before);
-    if (result === before) return; // nothing to change: never touch value/caret
-    let caret = null;
-    try {
-        if (document.activeElement === input && input.selectionStart !== null) {
-            caret = Math.min(normalizeGameId(before.slice(0, input.selectionStart)).length, result.length);
-        }
-    } catch (e) { caret = null; }
-    input.value = result;
-    if (caret !== null) {
-        try { input.setSelectionRange(caret, caret); } catch (e) { /* ignore */ }
+window.sanitizeGameIdInput = function(input) {
+    const raw = input.value.toUpperCase().replace(/[^A-Z0-9 #]/g, "");
+    const withoutHashes = raw.replace(/#/g, "");
+    let result = "#" + withoutHashes;
+    if (result.length > 16) {
+        result = result.slice(0, 16);
     }
-}
-
-// Root cause of the "double space deletes my text" bug: mobile keyboards (Gboard etc.) perform the
-// double-space -> ". " replacement as an edit on the text they are tracking. Rewriting input.value
-// inside the same input event (as the old code did on every keystroke) desyncs the keyboard, which
-// then re-applies its stale edit and deletes the word. The cleanup is therefore deferred until the
-// keyboard has been idle for a moment, so it never races with the keyboard's own edits.
-window.sanitizeGameIdInput = function(input, evt) {
-    if (evt && evt.isComposing) return;
-    clearTimeout(input._tzGameIdTimer);
-    input._tzGameIdTimer = setTimeout(() => applyGameIdSanitize(input), 60);
+    input.value = result;
 };
 
 // While the field is focused, it should never sit truly empty — clicking into an empty
@@ -555,33 +531,7 @@ function setupInteractionListeners() {
     // auto-uppercases in real time, and caps the total length (including the leading "#")
     // at 16 characters — matches sanitizeGameIdInput() and the input's maxlength="16".
     const gameIdInput = document.getElementById("input-gameid");
-    if (gameIdInput) {
-        gameIdInput.addEventListener("keydown", restrictGameIdKeydown);
-        // Sanitize once the keyboard finishes composing a word (skipped while composing).
-        gameIdInput.addEventListener("compositionend", () => sanitizeGameIdInput(gameIdInput));
-        // CORE FIX: only A-Z, 0-9 and spaces are valid. Mobile keyboards turn a double space into ". "
-        // (period + space) and may insert symbols/emoji. These are intercepted BEFORE they reach the
-        // field and replaced with clean text (a "." becomes a space), so the keyboard never edits the
-        // text into an invalid state and the existing characters are never removed.
-        gameIdInput.addEventListener("beforeinput", (e) => {
-            if (e.isComposing || !e.inputType || e.inputType.indexOf("insert") !== 0 || e.inputType === "insertCompositionText") return;
-            let data = e.data;
-            if ((data === null || data === undefined) && e.dataTransfer) data = e.dataTransfer.getData("text");
-            if (!data || /^[A-Za-z0-9]*$/.test(data)) return; // already valid: leave the keyboard alone
-            e.preventDefault();
-            const cleaned = String(data).toUpperCase().replace(/[^A-Z0-9]/g, "");
-            if (!cleaned) return;
-            const v = gameIdInput.value;
-            const s = gameIdInput.selectionStart === null ? v.length : gameIdInput.selectionStart;
-            const en = gameIdInput.selectionEnd === null ? v.length : gameIdInput.selectionEnd;
-            const next = normalizeGameId(v.slice(0, s) + cleaned + v.slice(en));
-            const caret = Math.min(normalizeGameId(v.slice(0, s) + cleaned).length, next.length);
-            gameIdInput.value = next;
-            try { gameIdInput.setSelectionRange(caret, caret); } catch (err) { /* ignore */ }
-        });
-        // Flush any pending cleanup immediately when the user leaves the field.
-        gameIdInput.addEventListener("blur", () => { clearTimeout(gameIdInput._tzGameIdTimer); applyGameIdSanitize(gameIdInput); });
-    }
+    if (gameIdInput) gameIdInput.addEventListener("keydown", restrictGameIdKeydown);
 
     const ageInput = document.getElementById("input-age");
     if (ageInput) ageInput.addEventListener("keydown", restrictToNumericKeydown);
@@ -601,13 +551,12 @@ function setupInteractionListeners() {
     document.getElementById("country-selector-btn")?.addEventListener("click", () => toggleCountryModal(true));
 }
 
+// Populated by alignSliderArrowsToImageFrame with one re-align callback per carousel, so
+// navigateTo() can force a fresh recalculation whenever the home page becomes visible again.
 /* =====================================================================================
    HOME CAROUSEL / SLIDER ENGINE
    Generic swipe-carousel controller reused by every home-page carousel instance.
 ===================================================================================== */
-
-// Populated by alignSliderArrowsToImageFrame with one re-align callback per carousel, so
-// navigateTo() can force a fresh recalculation whenever the home page becomes visible again.
 
 const sliderRealignCallbacks = [];
 
@@ -634,20 +583,78 @@ function initSwipeCarousel(trackId, leftBtnId, rightBtnId, wrapperId) {
     const leftBtn = document.getElementById(leftBtnId);
     const rightBtn = document.getElementById(rightBtnId);
     const wrapper = document.getElementById(wrapperId);
+    const dotsEl = document.getElementById(trackId.replace("-carousel-track", "-carousel-dots"));
 
     if (!track || !leftBtn || !rightBtn) return;
+
+    let renderedDotCount = -1;
+
+    const getSlides = () => Array.from(track.querySelectorAll(":scope > .carousel-slide"));
+
+    const getActiveSlideIndex = (slides) => {
+        if (slides.length <= 1) return 0;
+        const center = track.scrollLeft + (track.clientWidth / 2);
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        slides.forEach((slide, idx) => {
+            const slideCenter = slide.offsetLeft + (slide.offsetWidth / 2);
+            const dist = Math.abs(slideCenter - center);
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = idx;
+            }
+        });
+        return bestIdx;
+    };
+
+    const scrollToSlide = (idx) => {
+        const slides = getSlides();
+        const target = slides[idx];
+        if (!target) return;
+        const padLeft = parseFloat(getComputedStyle(track).paddingLeft) || 0;
+        track.scrollTo({ left: Math.max(0, target.offsetLeft - padLeft), behavior: "smooth" });
+    };
+
+    const syncDots = (slides, activeIdx) => {
+        if (!dotsEl) return;
+        if (slides.length <= 1) {
+            dotsEl.classList.add("hidden");
+            if (renderedDotCount !== 0) {
+                dotsEl.innerHTML = "";
+                renderedDotCount = 0;
+            }
+            return;
+        }
+        dotsEl.classList.remove("hidden");
+        if (renderedDotCount !== slides.length) {
+            dotsEl.innerHTML = slides.map((_, idx) =>
+                `<button type="button" class="carousel-dot${idx === activeIdx ? " active" : ""}" aria-label="Slide ${idx + 1}"></button>`
+            ).join("");
+            Array.from(dotsEl.children).forEach((dotBtn, idx) => {
+                dotBtn.onclick = () => scrollToSlide(idx);
+            });
+            renderedDotCount = slides.length;
+        } else {
+            Array.from(dotsEl.children).forEach((dotBtn, idx) => {
+                dotBtn.classList.toggle("active", idx === activeIdx);
+            });
+        }
+    };
 
     let arrowUpdateQueued = false;
     const updateArrows = () => {
         arrowUpdateQueued = false;
+        const slides = getSlides();
         const scrollL = track.scrollLeft;
-        const maxScroll = track.scrollWidth - track.clientWidth;
+        const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
 
-        if (scrollL <= 5) leftBtn.classList.add("hidden");
+        if (maxScroll <= 5 || scrollL <= 5) leftBtn.classList.add("hidden");
         else leftBtn.classList.remove("hidden");
 
-        if (scrollL >= maxScroll - 5) rightBtn.classList.add("hidden");
+        if (maxScroll <= 5 || scrollL >= maxScroll - 5) rightBtn.classList.add("hidden");
         else rightBtn.classList.remove("hidden");
+
+        syncDots(slides, getActiveSlideIndex(slides));
     };
     const queueArrowUpdate = () => {
         if (arrowUpdateQueued) return;
@@ -659,14 +666,19 @@ function initSwipeCarousel(trackId, leftBtnId, rightBtnId, wrapperId) {
     window.addEventListener("resize", queueArrowUpdate, { passive: true });
     updateArrows();
 
-    leftBtn.onclick = () => track.scrollBy({ left: -track.clientWidth, behavior: 'smooth' });
-    rightBtn.onclick = () => track.scrollBy({ left: track.clientWidth, behavior: 'smooth' });
+    leftBtn.onclick = () => {
+        const slides = getSlides();
+        const cur = getActiveSlideIndex(slides);
+        scrollToSlide(Math.max(0, cur - 1));
+    };
+    rightBtn.onclick = () => {
+        const slides = getSlides();
+        const cur = getActiveSlideIndex(slides);
+        scrollToSlide(Math.min(slides.length - 1, cur + 1));
+    };
 
     alignSliderArrowsToImageFrame(wrapper, leftBtn, rightBtn);
 
-    // Expose this carousel's arrow-visibility recalculation so navigateTo() can force a fresh
-    // check when the home page becomes visible again — fixes the "Latest Price"/"Past Price"/
-    // "Notice Board" arrows staying invisible after a form submission returns to the home page.
     sliderArrowUpdateCallbacks.push(updateArrows);
 }
 
@@ -730,7 +742,7 @@ function alignSliderArrowsToImageFrame(wrapper, leftBtn, rightBtn) {
    popstate listener undoes exactly its top entry per press.
 ===================================================================================== */
 
-const TRAPPED_LAYERS = new Set(["form", "success"]);
+const TRAPPED_LAYERS = new Set();
 const TOP_LEVEL_LAYERS = new Set(["home", "dashboard", "game"]);
 
 // Primary top-level pages (the three bottom-nav tabs). Direct switches between these
@@ -802,6 +814,11 @@ window.openGame = function() {
 };
 
 window.navigateTo = function(targetPageId) {
+    const creditOverlay = document.getElementById("credit-modal-overlay");
+    if (creditOverlay && !creditOverlay.classList.contains("hidden")) {
+        if (typeof closeCreditModal === "function") closeCreditModal();
+        if (currentNavLayer() === "credit-modal") navLayerStack.pop();
+    }
     if (targetPageId === 'page-form' && (liveEventStatus === "closed" || registrationWindowExpired)) {
         customAlert("EVENT ENDED", "This event is currently closed. Submissions are no longer accepted.", "error");
         return;
@@ -846,6 +863,12 @@ function applyNavLayerRemoval(removedLayer) {
             break;
         case "winner-modal":
             closeWinnerModal();
+            break;
+        case "credit-modal":
+            if (typeof closeCreditModal === "function") closeCreditModal();
+            break;
+        case "country-modal":
+            closeCountryModalDom();
             break;
         case "confirm":
             applyPageTransition("page-form");
@@ -938,6 +961,15 @@ function applyPageTransition(targetPageId) {
         topLevelScrollMemory[underlyingActiveId] = window.scrollY;
     }
 
+    if (underlyingActiveId === "page-form" && targetPageId !== "page-confirm") {
+        resetRegistrationForm();
+    } else if (underlyingActiveId === "page-confirm" && targetPageId !== "page-form" && targetPageId !== "page-success") {
+        resetRegistrationForm();
+    }
+    if (targetPageId === "page-form" && underlyingActiveId === "page-confirm") {
+        restoreFormFromStagingCache();
+    }
+
     document.querySelectorAll(".view-page").forEach(page => page.classList.remove("active"));
     const targetNode = document.getElementById(targetPageId);
     if (targetNode) {
@@ -953,28 +985,23 @@ function applyPageTransition(targetPageId) {
         const restoreTop = (TOP_LEVEL_PAGE_IDS.has(targetPageId) && isReturningFromSubsection)
             ? (topLevelScrollMemory[targetPageId] || 0)
             : 0;
-        window.scrollTo({ top: restoreTop, left: 0, behavior: "instant" });
+        if (window.scrollY !== restoreTop) {
+            window.scrollTo({ top: restoreTop, left: 0, behavior: "instant" });
+        }
     }
     updateBottomNavState(targetPageId);
 
-    // The Latest Prize / Notice slider arrows are positioned with an inline pixel offset
-    // computed relative to their image frame, and their visibility (hidden at scroll edges)
-    // is computed from track.scrollWidth/clientWidth. Both only need recalculating when the
-    // page becomes visible again (hidden pages report a zero-size frame, which previously left
-    // the arrows stuck invisible until the user manually touched the slider), so re-run both
-    // here rather than on every navigation.
     if (targetPageId === "page-home" || targetPageId === "page-game") {
-        refreshHomeCarousels();
+        requestAnimationFrame(refreshHomeCarousels);
     }
 }
-
-/* =====================================================================================
-   CAROUSEL REFRESH & BOTTOM-NAV STATE
-===================================================================================== */
 
 // Unified re-init entry point for every "Latest Price" / "Past Price" / "Notice Board" swipe
 // carousel on the home page: forces both arrow-visibility state and arrow vertical alignment
 // to be recalculated against the page's real, currently-laid-out dimensions.
+/* =====================================================================================
+   CAROUSEL REFRESH & BOTTOM-NAV STATE
+===================================================================================== */
 
 function refreshHomeCarousels() {
     sliderArrowUpdateCallbacks.forEach(fn => fn());
@@ -997,27 +1024,42 @@ function updateBottomNavState(pageId) {
         document.body.classList.remove("has-bottom-nav");
     }
 
-    dashBtn.classList.toggle("active", pageId === "page-dashboard");
-    if (gameBtn) gameBtn.classList.toggle("active", pageId === "page-game");
-    homeBtn.classList.toggle("active", pageId !== "page-dashboard" && pageId !== "page-game");
+    const isDash = pageId === "page-dashboard";
+    const isGame = pageId === "page-game";
+    const isHome = !isDash && !isGame;
+
+    dashBtn.classList.toggle("active", isDash);
+    if (gameBtn) gameBtn.classList.toggle("active", isGame);
+    homeBtn.classList.toggle("active", isHome);
+
+    const dHome = document.getElementById("desktop-nav-home");
+    const dDash = document.getElementById("desktop-nav-dashboard");
+    const dGame = document.getElementById("desktop-nav-game");
+    if (dHome) dHome.classList.toggle("active", isHome);
+    if (dDash) dDash.classList.toggle("active", isDash);
+    if (dGame) dGame.classList.toggle("active", isGame);
+
+    const mobileFab = document.getElementById("mobile-credit-fab");
+    if (mobileFab) {
+        const showFab = ["page-home", "page-dashboard", "page-game"].includes(pageId);
+        mobileFab.classList.toggle("hidden", !showFab);
+    }
 
     // Strictly enforce freezing the main body context exclusively for the dashboard
-    document.body.classList.toggle("dashboard-active", pageId === "page-dashboard");
-    document.documentElement.classList.toggle("dashboard-active", pageId === "page-dashboard");
-    if (pageId === "page-dashboard") syncDashboardMascotReserve();
+    document.body.classList.toggle("dashboard-active", isDash);
+    document.documentElement.classList.toggle("dashboard-active", isDash);
+    if (isDash) syncDashboardMascotReserve();
 
-    // Game page is pinned to the viewport exactly like the Dashboard: no page scroll.
-    document.body.classList.toggle("game-active", pageId === "page-game");
-    document.documentElement.classList.toggle("game-active", pageId === "page-game");
-    if (pageId === "page-game") {
+    document.body.classList.toggle("game-active", isGame);
+    document.documentElement.classList.toggle("game-active", isGame);
+    if (isGame) {
         const gamePage = document.getElementById("page-game");
-        if (gamePage && navBar.offsetHeight > 0) gamePage.style.setProperty("--dash-nav-height", navBar.offsetHeight + "px");
+        if (gamePage && navBar && navBar.offsetHeight > 0) {
+            gamePage.style.setProperty("--dash-nav-height", navBar.offsetHeight + "px");
+        }
     }
 }
 
-// Reserves exactly the mascot's visible height above the Dashboard card (image height minus
-// the overlap onto the card), measured from the live image, so the card + mascot always fit
-// the fixed Dashboard viewport on every screen size without hardcoded pixel offsets.
 function syncDashboardMascotReserve() {
     const page = document.getElementById("page-dashboard");
     const img = document.querySelector("#dashboard-mascot-wrapper .dashboard-mascot-img.active");
@@ -1034,20 +1076,12 @@ function syncDashboardMascotReserve() {
 }
 window.addEventListener("resize", () => {
     if (document.body.classList.contains("dashboard-active")) syncDashboardMascotReserve();
-});
-
-/* =====================================================================================
-   DASHBOARD TABS (REGISTERED / WINNERS)
-   Tab switching, mascot header swap and the back-button tab memory.
-===================================================================================== */
+}, { passive: true });
 
 // Tracks which Dashboard sub-tab (Registered vs Winners) is currently showing, so the
 // hardware/gesture back-guard below can step back to the default "Registered" tab first
 // before leaving the Dashboard entirely, instead of always jumping straight Home.
-let dashboardActiveTabId = "public-local-tab";
-
 window.switchPublicTab = function(targetTabId) {
-    dashboardActiveTabId = targetTabId;
     document.querySelectorAll(".public-tab-content").forEach(tab => tab.classList.remove("active"));
     document.querySelectorAll(".public-tabs-nav .p-tab-btn").forEach(btn => btn.classList.remove("active"));
     document.getElementById(targetTabId).classList.add("active");
@@ -1062,27 +1096,40 @@ window.switchPublicTab = function(targetTabId) {
         const showWinners = targetTabId === "public-history-tab";
         registeredMascot.classList.toggle("active", !showWinners);
         winnersMascot.classList.toggle("active", showWinners);
-        syncDashboardMascotReserve();
+    }
+}
+
+function closeCountryModalDom() {
+    const modal = document.getElementById("country-modal-overlay");
+    if (modal && !modal.classList.contains("hidden")) {
+        unlockBodyScroll();
+        modal.classList.add("hidden");
+    }
+}
+
+window.toggleCountryModal = function(shouldShow) {
+    const modal = document.getElementById("country-modal-overlay");
+    if (shouldShow) {
+        if (modal.classList.contains("hidden")) {
+            lockBodyScroll();
+            if (currentNavLayer() !== "country-modal") pushNavLayer("country-modal");
+        }
+        modal.classList.remove("hidden");
+        document.getElementById("country-search-bar").value = "";
+        document.getElementById("custom-country-input").value = "";
+        populateCountryList(countryDataList);
+    } else {
+        if (currentNavLayer() === "country-modal") {
+            goBackOneNavLayer();
+        } else {
+            closeCountryModalDom();
+        }
     }
 }
 
 /* =====================================================================================
    COUNTRY CODE PICKER MODAL
 ===================================================================================== */
-
-window.toggleCountryModal = function(shouldShow) {
-    const modal = document.getElementById("country-modal-overlay");
-    if (shouldShow) {
-        if (modal.classList.contains("hidden")) lockBodyScroll();
-        modal.classList.remove("hidden");
-        document.getElementById("country-search-bar").value = "";
-        document.getElementById("custom-country-input").value = "";
-        populateCountryList(countryDataList);
-    } else {
-        if (!modal.classList.contains("hidden")) unlockBodyScroll();
-        modal.classList.add("hidden");
-    }
-}
 
 function populateCountryList(list) {
     const ul = document.getElementById("dynamic-country-list");
@@ -1095,7 +1142,7 @@ function populateCountryList(list) {
     ul.innerHTML = html;
 }
 
-/* PERF: same rAF-debounce pattern used by filterPublicDashboard() below — batches the
+/* PERF: same rAF-debounce pattern used by filterPublicDashboard() above — batches the
    filter pass onto the next animation frame so a fast typist or a held-down key produces
    one re-render instead of one per keystroke. Harmless at ~70 countries today, but keeps
    every search input in the app on one consistent, scalable pattern. */
@@ -1105,8 +1152,7 @@ function applyCountryModalFilter() {
     const searchBar = document.getElementById("country-search-bar");
     if (!searchBar) return;
     const term = searchBar.value.trim().toLowerCase();
-    const codeTerm = term.replace(/^\+/, "");
-    const filtered = countryDataList.filter(c => c.name.toLowerCase().startsWith(term) || c.code.slice(1).startsWith(codeTerm));
+    const filtered = countryDataList.filter(c => c.name.toLowerCase().startsWith(term) || c.code.startsWith(term));
     populateCountryList(filtered);
 }
 
@@ -1120,6 +1166,7 @@ window.filterCountryModal = function() {
 }
 
 window.selectCountryCode = function(flagEmoji, codeText) {
+    formStagingCache.countryFlag = flagEmoji;
     formStagingCache.countryDialCode = codeText;
     document.getElementById("country-selector-btn").innerText = `${flagEmoji} ${codeText}`;
     toggleCountryModal(false);
@@ -1136,18 +1183,45 @@ window.applyCustomCountryCode = function() {
         customAlert("Invalid Code", "Please enter a valid country code with numbers.", "error");
         return;
     }
+    formStagingCache.countryFlag = "🌐";
     formStagingCache.countryDialCode = val;
     document.getElementById("country-selector-btn").innerText = `🌐 ${val}`;
     toggleCountryModal(false);
+}
+
+function resetRegistrationForm() {
+    ["input-name", "input-age", "input-phone", "input-gameid"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+    });
+    const countryBtn = document.getElementById("country-selector-btn");
+    if (countryBtn) countryBtn.innerText = `${DEFAULT_COUNTRY_FLAG} ${DEFAULT_COUNTRY_CODE}`;
+    formStagingCache = { name: "", age: "", countryFlag: DEFAULT_COUNTRY_FLAG, countryDialCode: DEFAULT_COUNTRY_CODE, phoneNumber: "", gameId: "" };
+}
+
+function restoreFormFromStagingCache() {
+    const nameEl = document.getElementById("input-name");
+    const ageEl = document.getElementById("input-age");
+    const phoneEl = document.getElementById("input-phone");
+    const gameIdEl = document.getElementById("input-gameid");
+    const countryBtn = document.getElementById("country-selector-btn");
+
+    if (nameEl) nameEl.value = formStagingCache.name || "";
+    if (ageEl) ageEl.value = formStagingCache.age ? String(formStagingCache.age) : "";
+    if (phoneEl) phoneEl.value = formStagingCache.phoneNumber || "";
+    if (gameIdEl) gameIdEl.value = formStagingCache.gameId || "";
+    if (countryBtn) {
+        const flag = formStagingCache.countryFlag || DEFAULT_COUNTRY_FLAG;
+        const code = formStagingCache.countryDialCode || DEFAULT_COUNTRY_CODE;
+        countryBtn.innerText = `${flag} ${code}`;
+    }
 }
 
 window.processFormSubmission = async function() {
     const nameVal = document.getElementById("input-name").value.trim();
     const ageVal = parseInt(document.getElementById("input-age").value, 10);
     const phoneVal = document.getElementById("input-phone").value.trim();
-    let gameIdVal = document.getElementById("input-gameid").value;
-    // Normalize here too, since the live cleanup is deferred while typing.
-    gameIdVal = (gameIdVal.trim() === "" || gameIdVal.trim() === "#") ? "" : normalizeGameId(gameIdVal).trim();
+    let gameIdVal = document.getElementById("input-gameid").value.trim();
 
     if (!nameVal || isNaN(ageVal) || !phoneVal || !gameIdVal) {
         await customAlert("Missing Fields", "Please completely fill out all fields before submitting.", "error");
@@ -1197,10 +1271,6 @@ window.processFormSubmission = async function() {
     navigateTo("page-confirm");
 }
 
-/* =====================================================================================
-   REGISTRATION FORM SUBMISSION
-===================================================================================== */
-
 /* SPLIT-DOCUMENT ENTRY WRITE
    Firestore read rules are all-or-nothing per document, and this site's public dashboard
    and duplicate-ID check both require public read access to entries. Keeping the phone
@@ -1212,16 +1282,14 @@ window.processFormSubmission = async function() {
 
    Both are committed in a single writeBatch, so an entry can never land half-written.
    The Admin Panel and Lucky Draw (both authenticated) re-join them by id. */
+/* =====================================================================================
+   REGISTRATION FORM SUBMISSION
+===================================================================================== */
 
 let submissionInFlight = false;
 window.commitSubmissionToFirebase = async function() {
     if (!window.FirebaseBridge) {
         await customAlert("Connection Error", "Data Engine connection failed.", "error");
-        return;
-    }
-    // The event can close while the person sits on the Confirm page; re-check before writing.
-    if (liveEventStatus === "closed" || registrationWindowExpired) {
-        await customAlert("EVENT ENDED", "This event is currently closed. Submissions are no longer accepted.", "error");
         return;
     }
     // Double-tap guard: without this, an impatient second tap on SUBMIT fires a second
@@ -1254,14 +1322,7 @@ window.commitSubmissionToFirebase = async function() {
         });
         await batch.commit();
 
-        document.getElementById("input-name").value = "";
-        document.getElementById("input-age").value = "";
-        document.getElementById("input-phone").value = "";
-        document.getElementById("input-gameid").value = "";
-
-        // Do not keep the entrant's personal details in memory / the hidden Confirm page.
-        formStagingCache.name = ""; formStagingCache.age = ""; formStagingCache.phoneNumber = ""; formStagingCache.gameId = "";
-        ["confirm-name", "confirm-age", "confirm-phone", "confirm-gameid"].forEach(id => { document.getElementById(id).innerText = ""; });
+        resetRegistrationForm();
 
         navigateTo("page-success");
     } catch (err) {
@@ -1273,10 +1334,6 @@ window.commitSubmissionToFirebase = async function() {
     }
 }
 
-/* =====================================================================================
-   DASHBOARD SEARCH / SORT / FILTER
-===================================================================================== */
-
 /* PERF: the search box fires oninput on every keystroke, and each call walked every row in
    the list doing two getAttribute() reads plus a class write. On a long entrant list that
    is a full style recalculation per character typed, which is precisely what makes typing
@@ -1285,6 +1342,9 @@ window.commitSubmissionToFirebase = async function() {
    Two fixes: the actual work is debounced onto the next animation frame (so holding a key
    down or a fast typist produces one pass, not one per character), and each row's class is
    only written when its visibility actually changes — an unchanged row costs nothing. */
+/* =====================================================================================
+   DASHBOARD SEARCH / SORT / FILTER
+===================================================================================== */
 
 let filterFrameQueued = false;
 
@@ -1292,12 +1352,11 @@ function applyPublicDashboardFilter() {
     const searchBar = document.getElementById("public-search-bar");
     if (!searchBar) return;
     const queryTerm = searchBar.value.trim().toUpperCase();
-    const queryBare = queryTerm.replace(/^#/, "");
     const listRows = document.querySelectorAll("#public-players-list .player-row-item");
     listRows.forEach(row => {
         const idText = (row.getAttribute("data-gameid") || "").toUpperCase();
         const nameText = (row.getAttribute("data-name") || "").toUpperCase();
-        const shouldShow = !queryTerm || idText.startsWith(queryTerm) || idText.replace(/^#/, "").startsWith(queryBare) || nameText.startsWith(queryTerm);
+        const shouldShow = !queryTerm || idText.startsWith(queryTerm) || nameText.startsWith(queryTerm);
         const isHidden = row.classList.contains("hidden");
         if (shouldShow === isHidden) row.classList.toggle("hidden", !shouldShow);
     });
@@ -1328,37 +1387,98 @@ function setupKeyboardAvoidance() {
     const vv = window.visualViewport;
     const KEYBOARD_THRESHOLD_PX = 80; // ignore tiny viewport jitters (browser UI chrome, etc.)
 
-    // ---- Dashboard: "SEARCH NAME OR ID" input --------------------------------------
-    const dashSearchInput = document.getElementById("public-search-bar");
-    const dashPanel = document.querySelector("#page-dashboard .max-width-dashboard");
+    // ---- Dashboard search: pin bottom nav at resting position & nudge panel up ----
+    const publicSearchInput = document.getElementById("public-search-bar");
+    const dashPanel = document.querySelector(".max-width-dashboard");
+    const bottomNavBar = document.querySelector(".bottom-nav-bar");
 
-    if (dashSearchInput && dashPanel) {
-        const raiseDashboardPanel = () => {
-            if (document.activeElement !== dashSearchInput) return;
-            const keyboardHeight = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
-            if (keyboardHeight > KEYBOARD_THRESHOLD_PX) {
-                // Shift the whole panel up just enough that the search bar sits near the
-                // top of the visible (keyboard-shrunk) viewport. Capped so the shift never
-                // over-scrolls past the panel's own content on shorter devices.
-                const shiftPx = Math.min(keyboardHeight * 0.85, 230);
-                dashPanel.style.transform = `translateY(-${shiftPx}px)`;
-                dashPanel.classList.add("kb-shift-active");
-            } else {
-                dashPanel.style.transform = "";
-                dashPanel.classList.remove("kb-shift-active");
+    const dashPage = document.getElementById("page-dashboard");
+    if (publicSearchInput && dashPanel && dashPage) {
+        let restingViewportHeight = Math.max(window.innerHeight, vv.height + vv.offsetTop);
+        let restingNavTop = null;
+        let restingPanelTop = null;
+        let focusTimers = [];
+
+        const clearFocusTimers = () => {
+            while (focusTimers.length) clearTimeout(focusTimers.pop());
+        };
+
+        window.addEventListener("resize", () => {
+            if (document.activeElement !== publicSearchInput) {
+                restingViewportHeight = Math.max(window.innerHeight, vv.height + vv.offsetTop);
+                restingNavTop = null;
+                restingPanelTop = null;
+            }
+        }, { passive: true });
+
+        const lockDashboardGeometryAtRest = () => {
+            if (window.innerWidth >= 960) return;
+            if (!dashPage.dataset.kbLocked) {
+                dashPage.dataset.kbLocked = "1";
+                dashPage.style.height = `${Math.round(dashPage.getBoundingClientRect().height)}px`;
+            }
+            if (restingPanelTop === null) {
+                restingPanelTop = Math.round(dashPanel.getBoundingClientRect().top);
+            }
+            if (bottomNavBar && bottomNavBar.dataset.kbPinned !== "1") {
+                if (restingNavTop === null) {
+                    restingNavTop = Math.round(bottomNavBar.getBoundingClientRect().top);
+                }
+                bottomNavBar.dataset.kbPinned = "1";
+                bottomNavBar.style.bottom = "auto";
+                bottomNavBar.style.top = `${restingNavTop}px`;
+                bottomNavBar.style.zIndex = "400";
             }
         };
 
-        dashSearchInput.addEventListener("focus", () => {
-            // Let the keyboard finish animating in before measuring, otherwise the very
-            // first visualViewport reading can still reflect the pre-keyboard size.
-            requestAnimationFrame(() => setTimeout(raiseDashboardPanel, 50));
-            vv.addEventListener("resize", raiseDashboardPanel);
+        const unlockDashboardGeometry = () => {
+            if (dashPage.dataset.kbLocked) {
+                delete dashPage.dataset.kbLocked;
+                dashPage.style.height = "";
+            }
+            if (bottomNavBar) {
+                delete bottomNavBar.dataset.kbPinned;
+                bottomNavBar.style.bottom = "";
+                bottomNavBar.style.top = "";
+                bottomNavBar.style.zIndex = "";
+            }
+            restingNavTop = null;
+            restingPanelTop = null;
+        };
+
+        const updateDashboardShift = () => {
+            if (document.activeElement !== publicSearchInput || window.innerWidth >= 960) return;
+            const keyboardHeight = Math.max(0, restingViewportHeight - (vv.height + vv.offsetTop));
+            const maxSafeShift = restingPanelTop !== null ? Math.max(0, restingPanelTop - 10) : 210;
+            const shiftPx = keyboardHeight > KEYBOARD_THRESHOLD_PX
+                ? Math.min(Math.round(keyboardHeight * 0.85), maxSafeShift)
+                : maxSafeShift;
+            if (shiftPx > 0) {
+                dashPanel.classList.add("kb-shift-active");
+                dashPanel.style.transform = `translate3d(0, -${shiftPx}px, 0)`;
+            }
+        };
+
+        publicSearchInput.addEventListener("focus", () => {
+            if (window.innerWidth >= 960) return;
+            restingViewportHeight = Math.max(restingViewportHeight, window.innerHeight, vv.height + vv.offsetTop);
+            lockDashboardGeometryAtRest();
+            clearFocusTimers();
+            requestAnimationFrame(updateDashboardShift);
+            [60, 180, 320].forEach((delay) => {
+                focusTimers.push(setTimeout(updateDashboardShift, delay));
+            });
+            vv.addEventListener("resize", updateDashboardShift);
+            vv.addEventListener("scroll", updateDashboardShift);
         });
-        dashSearchInput.addEventListener("blur", () => {
-            vv.removeEventListener("resize", raiseDashboardPanel);
-            dashPanel.style.transform = "";
+
+        publicSearchInput.addEventListener("blur", () => {
+            clearFocusTimers();
+            vv.removeEventListener("resize", updateDashboardShift);
+            vv.removeEventListener("scroll", updateDashboardShift);
             dashPanel.classList.remove("kb-shift-active");
+            dashPanel.style.transform = "";
+            unlockDashboardGeometry();
         });
     }
 
@@ -1395,30 +1515,21 @@ function setupKeyboardAvoidance() {
     }
 }
 
-/* =====================================================================================
-   SEE MORE OVERLAY — BACKDROP DISMISS
-===================================================================================== */
-
 window.handleSeeMoreOverlayClick = function(e) {
-    if (e.target.id === 'page-see-more') {
+    if (!e.target.closest('.see-more-panel')) {
         navigateTo('page-home');
     }
 }
 
-/* =====================================================================================
-   DASHBOARD SORT TOGGLE
-   Cycles NEW -> OLD -> A-Z and queues a re-render.
-===================================================================================== */
-
 window.toggleDashboardSort = function() {
     dashboardSortState++;
     if (dashboardSortState > 3) dashboardSortState = 1;
-
+    
     const label = document.getElementById("sort-label");
     if (dashboardSortState === 1) label.innerText = "NEW";
     else if (dashboardSortState === 2) label.innerText = "OLD";
     else label.innerText = "A-Z";
-
+    
     buildPublicDashboardUI();
 }
 
@@ -1444,18 +1555,26 @@ function updateEventUiState() {
         timerWrap.classList.toggle("timer-collapsed", !isDeployedActive);
     }
 
+    const setHeroAsset = (localUrl, key) => {
+        if (!giveawayImg || giveawayImg.dataset.assetKey === key) return;
+        giveawayImg.dataset.assetKey = key;
+        giveawayImg.dataset.assetFallbackApplied = "";
+        giveawayImg.onerror = () => {
+            if (giveawayImg.dataset.assetFallbackApplied === "1" || !window.TZAssets) return;
+            giveawayImg.dataset.assetFallbackApplied = "1";
+            giveawayImg.src = window.TZAssets.getImageFallback(key);
+        };
+        giveawayImg.src = localUrl;
+    };
+
     if (isClosed) {
         banner.classList.remove("hidden");
         homeBtn.classList.add("hidden");
-        if (giveawayImg && giveawayImg.getAttribute("src") !== GIVEAWAY_ENDED_IMAGE) {
-            giveawayImg.src = GIVEAWAY_ENDED_IMAGE;
-        }
+        setHeroAsset(GIVEAWAY_ENDED_IMAGE, "giveawayEnded");
     } else {
         banner.classList.add("hidden");
         homeBtn.classList.remove("hidden");
-        if (giveawayImg && giveawayImg.getAttribute("src") !== GIVEAWAY_DEFAULT_IMAGE) {
-            giveawayImg.src = GIVEAWAY_DEFAULT_IMAGE;
-        }
+        setHeroAsset(GIVEAWAY_DEFAULT_IMAGE, "giveawayDefault");
     }
 
     // Reveal only now that the correct asset/banner for the real status has been set above —
@@ -1464,14 +1583,13 @@ function updateEventUiState() {
     if (heroSection) heroSection.classList.remove("event-state-pending");
 }
 
-/* =====================================================================================
-   REGISTRATION COUNTDOWN TIMER
-===================================================================================== */
-
 /* PERF: element lookups are cached once (getElementById on four nodes, once per second,
    forever, is pure waste) and each node is only written when its value actually changed.
    Assigning identical text to a node still dirties it for style recalculation, so on a
    typical tick this now touches exactly one element (seconds) instead of four. */
+/* =====================================================================================
+   REGISTRATION COUNTDOWN TIMER
+===================================================================================== */
 
 const regTimerNodes = { d: null, h: null, m: null, s: null, resolved: false };
 function setRegTimerDisplay(d, h, m, s) {
@@ -1571,8 +1689,9 @@ function buildHomePastPrizePreview() {
             const mediaMarkup = imgUrl
                 ? `<img src="${escapeHtml(imgUrl)}" data-tz-orig-src="${escapeHtml(imgUrl)}" class="past-prize-thumb img-loading" alt="Past Prize" onload="this.classList.remove('img-loading')" onerror="handleTzImageError(this)">`
                 : `<div class="prize-fallback-placeholder">${IMAGE_PLACEHOLDER_SVG_MARKUP}</div>`;
+            const shineClass = imgUrl ? " has-shine" : "";
             html += `<div class="past-prize-cell-container">
-                        <div class="past-prize-cell">
+                        <div class="past-prize-cell${shineClass}">
                             ${mediaMarkup}
                             ${item.caption ? `<div class="past-prize-cell-caption">${escapeHtml(item.caption)}</div>` : ''}
                         </div>
@@ -1603,9 +1722,10 @@ function buildSeeMoreGrid() {
         // Admin Panel writes this field as "imageUrl"; fall back to legacy "url" just in case.
         const imgUrl = item.imageUrl || item.url || "";
         const mediaMarkup = imgUrl
-            ? `<img src="${escapeHtml(imgUrl)}" data-tz-orig-src="${escapeHtml(imgUrl)}" class="see-more-img img-loading" alt="Past Prize" data-preview-url="${escapeHtml(imgUrl)}" onload="this.classList.remove('img-loading')" onerror="handleTzImageError(this)">`
+            ? `<img src="${escapeHtml(imgUrl)}" data-tz-orig-src="${escapeHtml(imgUrl)}" data-preview-url="${escapeHtml(imgUrl)}" class="see-more-img img-loading" alt="Past Prize" onload="this.classList.remove('img-loading')" onerror="handleTzImageError(this)">`
             : `<div class="see-more-img prize-fallback-placeholder">${IMAGE_PLACEHOLDER_SVG_MARKUP}</div>`;
-        html += `<div class="see-more-cell-item">
+        const shineClass = imgUrl ? " has-shine" : "";
+        html += `<div class="see-more-cell-item${shineClass}">
                     ${mediaMarkup}
                     ${item.caption ? `<div class="see-more-caption-overlay"><p class="see-more-caption">${escapeHtml(item.caption)}</p></div>` : ''}
                  </div>`;
@@ -1613,18 +1733,27 @@ function buildSeeMoreGrid() {
     grid.innerHTML = html;
 }
 
-/* =====================================================================================
-   FULL-SCREEN IMAGE PREVIEW & DOWNLOAD
-===================================================================================== */
-
 window.openImagePreview = function(url) {
     pushNavLayer("image-preview");
 
     const overlay = document.getElementById("image-preview-overlay");
     const img = document.getElementById("preview-full-image");
     const dlBtn = document.getElementById("download-preview-btn");
-
+    
+    img.onload = null;
+    img.onerror = null;
+    img.classList.add("img-loading");
+    img.src = TRANSPARENT_PIXEL;
+    img.onload = () => {
+        img.classList.remove("img-loading");
+    };
+    img.onerror = () => {
+        img.classList.remove("img-loading");
+    };
     img.src = url;
+    if (img.complete && img.naturalWidth > 0) {
+        img.classList.remove("img-loading");
+    }
 
     dlBtn.onclick = async () => {
         const confirmed = await customConfirm("DOWNLOAD IMAGE", "Are you sure you want to download this image?");
@@ -1632,21 +1761,17 @@ window.openImagePreview = function(url) {
 
         showDownloadBanner("downloading", "Downloading image...");
         fetch(url)
-            .then(resp => {
-                if (!resp.ok) throw new Error("HTTP " + resp.status);
-                return resp.blob();
-            })
+            .then(resp => resp.blob())
             .then(blob => {
-                const objectUrl = window.URL.createObjectURL(blob);
+                const objUrl = window.URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.style.display = "none";
-                a.href = objectUrl;
+                a.href = objUrl;
                 a.download = "TZERONE_Prize_Image.png";
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                // Revoked on a delay: revoking right after click() can cancel the save in Safari/Firefox.
-                setTimeout(() => window.URL.revokeObjectURL(objectUrl), 4000);
+                setTimeout(() => window.URL.revokeObjectURL(objUrl), 2000);
                 showDownloadBanner("complete", "Download complete");
             })
             .catch(() => {
@@ -1654,7 +1779,7 @@ window.openImagePreview = function(url) {
                 showDownloadBanner("complete", "Download complete");
             });
     };
-
+    
     if (overlay.classList.contains("hidden")) lockBodyScroll();
     overlay.classList.remove("hidden");
 }
@@ -1720,23 +1845,28 @@ function readCachedLiveData(cacheKey) {
 function applyLivePrizeConfig(imgUrl, captionStr) {
     const homeImg = document.getElementById("home-prize-image");
     const homePlaceholder = document.getElementById("home-prize-placeholder");
+    const homeFrame = homeImg ? homeImg.closest(".prize-image-frame") : null;
     if (imgUrl) {
-        if (homeImg && homeImg.src !== imgUrl) {
+        if (homeImg && homeImg.dataset.tzOrigSrc !== imgUrl) {
             homeImg.classList.add("img-loading");
+            if (homeFrame) homeFrame.classList.add("has-shine");
             // One automatic retry on a failed load before giving up and showing the
             // placeholder icon — recovers from transient network blips.
             attachImageRetryHandler(homeImg, imgUrl, () => {
                 homeImg.classList.add("hidden");
                 homeImg.classList.remove("img-loading");
                 homeImg.removeAttribute("src");
+                if (homeFrame) homeFrame.classList.remove("has-shine");
                 if (homePlaceholder) homePlaceholder.classList.remove("hidden");
             });
             homeImg.src = imgUrl;
         }
         if (homeImg) homeImg.classList.remove("hidden");
+        if (homeFrame) homeFrame.classList.add("has-shine");
         if (homePlaceholder) homePlaceholder.classList.add("hidden");
     } else {
         if (homeImg) { homeImg.classList.add("hidden"); homeImg.removeAttribute("src"); }
+        if (homeFrame) homeFrame.classList.remove("has-shine");
         if (homePlaceholder) homePlaceholder.classList.remove("hidden");
     }
     const captionEl = document.getElementById("home-prize-caption");
@@ -1792,7 +1922,7 @@ function buildNoticeCarousel(items) {
                         <div class="latest-prize-section">
                             <h3 class="section-title">NOTICE</h3>
                             <div class="prize-card ratio-1-1">
-                                <div class="prize-image-frame">
+                                <div class="prize-image-frame${imgUrl ? " has-shine" : ""}">
                                     ${mediaMarkup}
                                     ${captionMarkup}
                                 </div>
@@ -1849,10 +1979,8 @@ function applyEventConfig(status, endsAt) {
 
 function applySubmissionsData(rawList) {
     activeFirestoreSubmissionsSnapshot = [];
-    activeArchiveSnapshot = [];
     (Array.isArray(rawList) ? rawList : []).forEach(d => {
-        if (d.status === "archived") activeArchiveSnapshot.push(d);
-        else activeFirestoreSubmissionsSnapshot.push(d);
+        if (d.status !== "archived") activeFirestoreSubmissionsSnapshot.push(d);
     });
     buildPublicDashboardUI();
 }
@@ -1944,10 +2072,10 @@ function injectDynamicBannerStyles() {
 }
 
 function getBannerIconSvg(type) {
-    if (type === "success") return `<svg viewBox="0 0 24 24" width="22" height="22" fill="#39FF14"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`;
-    if (type === "error") return `<svg viewBox="0 0 24 24" width="22" height="22" fill="#FF3B30"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`;
-    if (type === "warning") return `<svg viewBox="0 0 24 24" width="22" height="22" fill="#FFC107"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>`;
-    return `<svg viewBox="0 0 24 24" width="22" height="22" fill="#00A8FF"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`;
+    if (type === "success") return `<img src="assets/svg/alert-success.svg" alt="" width="22" height="22">`;
+    if (type === "error") return `<img src="assets/svg/alert-error.svg" alt="" width="22" height="22">`;
+    if (type === "warning") return `<img src="assets/svg/banner-warning.svg" alt="" width="22" height="22">`;
+    return `<img src="assets/svg/alert-info.svg" alt="" width="22" height="22">`;
 }
 
 /* =====================================================================================
@@ -1975,9 +2103,9 @@ function ensureDownloadBannerElement() {
 
 function getDownloadBannerIconSvg(state) {
     if (state === "complete") {
-        return `<svg viewBox="0 0 24 24" width="22" height="22" fill="#39FF14"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`;
+        return `<img src="assets/svg/alert-success.svg" alt="" width="22" height="22">`;
     }
-    return `<svg class="tz-dl-spinner-svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#00A8FF" stroke-width="2.5" stroke-linecap="round"><path d="M12 2 a10 10 0 0 1 10 10"/></svg>`;
+    return `<img src="assets/svg/download-spinner.svg" alt="" class="tz-dl-spinner-svg" width="22" height="22">`;
 }
 
 // state: "downloading" | "complete"
@@ -1998,11 +2126,6 @@ function showDownloadBanner(state, message) {
     }
 }
 
-/* =====================================================================================
-   ANNOUNCEMENT BANNER — ELEMENT, SWIPE-TO-DISMISS & RENDER
-   Admin-controlled announcement / system-status banner (shares one reused element).
-===================================================================================== */
-
 function ensureAnnouncementBannerElement() {
     let banner = document.getElementById("tz-live-announcement-banner");
     if (banner) return banner;
@@ -2014,7 +2137,7 @@ function ensureAnnouncementBannerElement() {
         <span class="tz-banner-icon"></span>
         <span class="tz-banner-message"></span>
         <button type="button" class="tz-banner-close-btn" aria-label="Dismiss">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"/></svg>
+            <img src="assets/svg/close.svg" alt="" width="12" height="12">
         </button>
     `;
     document.body.appendChild(banner);
@@ -2109,8 +2232,7 @@ function renderLiveAnnouncementBanner() {
     }
 
     banner.dataset.activeId = activeItem.id;
-    const wasVisible = banner.classList.contains("tz-banner-visible");
-    banner.className = `tz-announcement-banner tz-banner-type-${activeItem.type || "info"}${wasVisible ? " tz-banner-visible" : ""}`;
+    banner.className = `tz-announcement-banner tz-banner-type-${activeItem.type || "info"}`;
     banner.querySelector(".tz-banner-icon").innerHTML = getBannerIconSvg(activeItem.type);
     banner.querySelector(".tz-banner-message").innerText = activeItem.message;
 
@@ -2149,7 +2271,7 @@ function initializeRealtimeConfigurationStreams() {
     const { db, doc, onSnapshot } = window.FirebaseBridge;
 
     onSnapshot(doc(db, "configuration", "livePrize"), (docSnapshot) => {
-        let imgUrl = DEFAULT_PRIZE_IMAGE, captionStr = DEFAULT_PRIZE_CAPTION;
+        let imgUrl = "", captionStr = DEFAULT_PRIZE_CAPTION;
         if (docSnapshot.exists()) {
             const data = docSnapshot.data();
             // Ignore the Admin Panel's blank-pixel reset value (data:image/gif...) so a
@@ -2461,11 +2583,11 @@ function renderPublicDashboardNow() {
     let verifiedRecords = activeFirestoreSubmissionsSnapshot.filter(item => item.status === "approved");
 
     // Dynamic Filter Toggle State Processing
-    if (dashboardSortState === 1) {
+    if (dashboardSortState === 1) { 
         verifiedRecords.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)); // Chronological Newest
-    } else if (dashboardSortState === 2) {
+    } else if (dashboardSortState === 2) { 
         verifiedRecords.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0)); // Reverse Oldest
-    } else if (dashboardSortState === 3) {
+    } else if (dashboardSortState === 3) { 
         verifiedRecords.sort((a, b) => (a.name || "").localeCompare(b.name || "")); // Alphabetical
     }
 
@@ -2473,7 +2595,7 @@ function renderPublicDashboardNow() {
         scrollContainer.innerHTML = `<div class="empty-state-text">No verified records listed.</div>`;
         return;
     }
-
+    
     // Built with .join() rather than repeated `html +=` string concatenation: on a list of
     // a few hundred entrants the incremental concat allocates a new string per row, which
     // is measurable GC churn on a low-end phone.
@@ -2522,26 +2644,24 @@ function renderPublicWinnerHistoryNow() {
     scrollContainer.innerHTML = rows.join("");
 }
 
+// One delegated listener for the whole winners list, bound once. Previously every card
+// carried its own inline onclick, so the browser compiled one function per row on every
+// re-render; this binds a single handler for the lifetime of the page.
 /* =====================================================================================
    GLOBAL CLICK DELEGATION (COPY / DOWNLOAD / IMAGE PREVIEW ACTIONS)
 ===================================================================================== */
 
-// One delegated listener for the whole winners list, bound once. Previously every card
-// carried its own inline onclick, so the browser compiled one function per row on every
-// re-render; this binds a single handler for the lifetime of the page.
-
 document.addEventListener("click", (e) => {
     const card = e.target.closest(".winner-card-item[data-winner-id]");
-    if (card) { openWinnerModal(card.getAttribute("data-winner-id")); return; }
-
-    const previewImg = e.target.closest("img[data-preview-url]");
-    if (previewImg) openImagePreview(previewImg.getAttribute("data-preview-url"));
+    if (card) {
+        openWinnerModal(card.getAttribute("data-winner-id"));
+        return;
+    }
+    const previewImg = e.target.closest(".see-more-img[data-preview-url]");
+    if (previewImg) {
+        openImagePreview(previewImg.getAttribute("data-preview-url"));
+    }
 });
-
-/* =====================================================================================
-   WINNER DETAILS POPUP
-   Open / close, prize image loading with retry, and the copy-ID action.
-===================================================================================== */
 
 window.openWinnerModal = function(winnerId) {
     const winner = activeFirestoreWinnerHistorySnapshot.find(w => w.id === winnerId);
@@ -2557,12 +2677,14 @@ window.openWinnerModal = function(winnerId) {
 
     const prizeImg = document.getElementById("winner-modal-image");
     const fallbackIcon = document.getElementById("winner-modal-fallback");
+    const prizeBox = prizeImg ? prizeImg.closest(".winner-modal-prize-box") : null;
     // Unified schema: the canonical field is "prizeImage" (written by both the Lucky
     // Draw engine and the Admin Panel). The remaining names are kept only as legacy
     // fallbacks so older winner records keep rendering their image correctly.
     const prizeImgUrl = (winner.prizeImage || winner.prizeImageUrl || winner.imageUrl || winner.image || "").trim();
 
     const showFallbackIcon = () => {
+        if (prizeBox) prizeBox.classList.remove("has-shine");
         prizeImg.classList.add("hidden");
         prizeImg.classList.remove("img-loading");
         prizeImg.removeAttribute("src");
@@ -2581,7 +2703,9 @@ window.openWinnerModal = function(winnerId) {
         // while this popup's prize image downloads.
         prizeImg.classList.add("img-loading");
         fallbackIcon.classList.add("hidden");
+        if (prizeBox) prizeBox.classList.remove("has-shine");
         prizeImg.onload = () => {
+            if (prizeBox) prizeBox.classList.add("has-shine");
             prizeImg.classList.remove("img-loading");
             fallbackIcon.classList.add("hidden");
             prizeImg.classList.remove("hidden");
@@ -2622,22 +2746,21 @@ window.handleWinnerOverlayClick = function(e) {
     if (e.target.id === "winner-modal-overlay") dismissWinnerModal();
 }
 
+const COPY_ICON_SVG = `<img src="assets/svg/copy.svg" alt="" width="15" height="15">`;
+
 window.copyWinnerId = async function() {
     const idText = document.getElementById("winner-modal-id").innerText;
     const btn = document.querySelector(".copy-id-btn");
-    // Captured once: a second tap while the check-mark is showing must not "save" the check-mark as the original.
-    if (btn && btn.dataset.originalHtml === undefined) btn.dataset.originalHtml = btn.innerHTML;
-    const originalBtnHtml = btn ? btn.dataset.originalHtml : null;
 
     // Clean, native-feeling confirmation: briefly swap the icon instead of popping an alert modal.
     const showCopiedFeedback = () => {
         if (!btn) return;
         btn.classList.add("copied");
-        btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="#39FF14"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`;
+        btn.innerHTML = `<img src="assets/svg/copy-check.svg" alt="" width="15" height="15">`;
         clearTimeout(btn._copyResetTimer);
         btn._copyResetTimer = setTimeout(() => {
             btn.classList.remove("copied");
-            btn.innerHTML = originalBtnHtml;
+            btn.innerHTML = COPY_ICON_SVG;
         }, 1600);
     };
 
@@ -2680,14 +2803,13 @@ window.copyWinnerId = async function() {
     }
 }
 
-/* =====================================================================================
-   SHARED UTILITY HELPERS
-===================================================================================== */
-
 /* Hardened against non-string input. The previous version called .replace() directly on
    whatever it was handed, so any record where a field arrived as a number (an `age`, a
    numeric-looking gameId written by an older build) threw a TypeError mid-render and left
    the entire dashboard list blank. Coercing to string first makes it total. */
+/* =====================================================================================
+   SHARED UTILITY HELPERS
+===================================================================================== */
 
 function escapeHtml(value) {
     if (value === null || value === undefined) return "";
@@ -2699,68 +2821,257 @@ function escapeHtml(value) {
         .replace(/'/g, "&#039;");
 }
 
-/* =====================================================================================
-   FEATURED CARD PRESS-ZOOM
-===================================================================================== */
-/* Press-to-zoom feedback for the featured image cards (Latest Prize, Notice, Game).
-   Touch: zoom while a finger is down, release on lift / swipe / scroll / cancel.
-   Desktop hover zoom is handled purely in CSS. */
-(function initFeaturedCardPressZoom() {
-    const FRAME_SELECTOR = "#home-slider-wrapper .prize-image-frame, #notice-carousel-track .prize-image-frame, .game-featured-frame";
-    let activeFrame = null;
 
-    function release() {
-        if (activeFrame) { activeFrame.classList.remove("tz-zoom-active"); activeFrame = null; }
+/* =====================================================================================
+   HOME PAGE — DUAL INFINITE SOCIAL MEDIA MARQUEE CAROUSELS
+   Top row scrolls left-to-right, bottom row scrolls right-to-left at 120 FPS using
+   transform: translate3d(), with pointer drag + fling momentum and visibility pausing.
+===================================================================================== */
+function initHomeSocialMarquee() {
+    const topViewport = document.getElementById("socialTrackTop");
+    const bottomViewport = document.getElementById("socialTrackBottom");
+    if (!topViewport || !bottomViewport) return;
+
+    const HOME_SOCIAL_ITEMS = [
+        {
+            name: "Facebook",
+            handle: "@tzerone001",
+            url: "https://www.facebook.com/tzerone001",
+            svg: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>'
+        },
+        {
+            name: "YouTube",
+            handle: "@tzerone01",
+            url: "https://youtube.com/@tzerone01",
+            svg: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>'
+        },
+        {
+            name: "Instagram",
+            handle: "@tzerone01",
+            url: "https://www.instagram.com/tzerone01",
+            svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>'
+        },
+        {
+            name: "Telegram",
+            handle: "@tzeron01",
+            url: "https://t.me/tzeron01",
+            svg: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>'
+        },
+        {
+            name: "X",
+            handle: "@TZERONE01",
+            url: "https://x.com/TZERONE01",
+            svg: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>'
+        },
+        {
+            name: "Threads",
+            handle: "@tzerone01",
+            url: "https://www.threads.com/@tzerone01",
+            svg: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32l-1.757-1.182c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Zm1.003-11.69c-.242 0-.487.007-.739.021-1.836.103-2.98.946-2.916 2.143.067 1.256 1.452 1.839 2.784 1.767 1.224-.065 2.818-.543 3.086-3.71a10.5 10.5 0 0 0-2.215-.221Z"/></svg>'
+        }
+    ];
+
+    const mod = (v, n) => ((v % n) + n) % n;
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+    function setupSocialMarquee(viewportEl, items, direction) {
+        const track = viewportEl.querySelector(".social-marquee-track");
+        if (!track || !items.length) return;
+
+        const REPEAT = 4;
+        const AUTO_SPEED = 28;
+        const c = {
+            offset: 0,
+            setWidth: 0,
+            vel: direction * AUTO_SPEED,
+            pressed: false,
+            hovered: false,
+            dragging: false,
+            moved: false,
+            axis: null,
+            pointerId: null,
+            startX: 0,
+            startY: 0,
+            samples: [],
+            visible: true,
+            raf: 0,
+            last: 0
+        };
+
+        track.textContent = "";
+        const frag = document.createDocumentFragment();
+        for (let r = 0; r < REPEAT; r += 1) {
+            items.forEach((soc) => {
+                const link = document.createElement("a");
+                link.className = "social-pill-card";
+                link.href = soc.url;
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.draggable = false;
+                link.setAttribute("aria-label", `${soc.name} ${soc.handle}`);
+                if (r > 0) {
+                    link.tabIndex = -1;
+                    link.setAttribute("aria-hidden", "true");
+                }
+                link.innerHTML = `<div class="social-pill-icon">${soc.svg}</div>
+                    <div class="social-pill-meta">
+                        <div class="social-pill-name">${escapeHtml(soc.name)}</div>
+                        <div class="social-pill-handle">${escapeHtml(soc.handle)}</div>
+                    </div>`;
+                link.addEventListener("click", (e) => {
+                    if (c.moved && e.detail !== 0) e.preventDefault();
+                });
+                frag.appendChild(link);
+            });
+        }
+        track.appendChild(frag);
+
+        const measure = () => {
+            const kids = track.children;
+            if (kids.length <= items.length) return;
+            const w = kids[items.length].getBoundingClientRect().left - kids[0].getBoundingClientRect().left;
+            if (w <= 0) return;
+            const previous = c.setWidth;
+            c.setWidth = w;
+            if (!previous) c.offset = -w;
+            else if (previous !== w) c.offset *= w / previous;
+        };
+
+        const wrap = () => {
+            if (c.setWidth) c.offset = mod(c.offset, c.setWidth) - c.setWidth * 2;
+        };
+
+        const draw = () => {
+            track.style.transform = `translate3d(${c.offset.toFixed(2)}px, 0, 0)`;
+        };
+
+        const start = () => {
+            if (c.raf || !c.visible || document.hidden) return;
+            c.last = 0;
+            c.raf = requestAnimationFrame(tick);
+        };
+
+        function tick(ts) {
+            c.raf = 0;
+            if (!c.visible || document.hidden) return;
+            const dt = c.last ? Math.min(0.05, (ts - c.last) / 1000) : 1 / 120;
+            c.last = ts;
+            if (!c.setWidth) measure();
+
+            let idle = false;
+            if (!c.dragging) {
+                const targetV = c.pressed || c.hovered ? 0 : direction * AUTO_SPEED;
+                c.vel += (targetV - c.vel) * (1 - Math.exp(-3.2 * dt));
+                if (targetV === 0 && Math.abs(c.vel) < 0.05) {
+                    c.vel = 0;
+                    idle = true;
+                }
+                c.offset += c.vel * dt;
+            }
+            wrap();
+            draw();
+            if (!idle) c.raf = requestAnimationFrame(tick);
+        }
+
+        const onMove = (e) => {
+            if (e.pointerId !== c.pointerId) return;
+            const dxTotal = e.clientX - c.startX;
+            const dyTotal = e.clientY - c.startY;
+
+            if (!c.axis) {
+                if (Math.abs(dxTotal) <= 6 && Math.abs(dyTotal) <= 6) return;
+                c.moved = true;
+                c.axis = Math.abs(dxTotal) >= Math.abs(dyTotal) ? "x" : "y";
+                if (c.axis === "x") {
+                    c.dragging = true;
+                    c.startX = e.clientX;
+                    c.samples = [{ t: e.timeStamp, x: e.clientX }];
+                    viewportEl.classList.add("is-dragging");
+                }
+                return;
+            }
+            if (c.axis !== "x") return;
+
+            const prev = c.samples[c.samples.length - 1];
+            c.offset += e.clientX - prev.x;
+            c.samples.push({ t: e.timeStamp, x: e.clientX });
+            while (c.samples.length > 2 && e.timeStamp - c.samples[0].t > 100) c.samples.shift();
+            start();
+        };
+
+        const onEnd = (e) => {
+            if (e.pointerId !== c.pointerId) return;
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onEnd);
+            window.removeEventListener("pointercancel", onEnd);
+            viewportEl.classList.remove("is-dragging");
+
+            if (c.dragging) {
+                let v = 0;
+                if (c.samples.length >= 2 && e.type !== "pointercancel") {
+                    const first = c.samples[0];
+                    const last = c.samples[c.samples.length - 1];
+                    const span = last.t - first.t;
+                    if (span > 0 && e.timeStamp - last.t < 80) v = ((last.x - first.x) / span) * 1000;
+                }
+                c.vel = clamp(v, -2200, 2200);
+            }
+            c.dragging = false;
+            c.pressed = false;
+            c.pointerId = null;
+            c.axis = null;
+            c.samples = [];
+            start();
+        };
+
+        viewportEl.addEventListener("pointerdown", (e) => {
+            if (c.pointerId !== null) return;
+            if (e.pointerType === "mouse" && e.button !== 0) return;
+            c.pointerId = e.pointerId;
+            c.pressed = true;
+            c.moved = false;
+            c.axis = null;
+            c.startX = e.clientX;
+            c.startY = e.clientY;
+            window.addEventListener("pointermove", onMove, { passive: true });
+            window.addEventListener("pointerup", onEnd);
+            window.addEventListener("pointercancel", onEnd);
+            start();
+        });
+
+        viewportEl.addEventListener("pointerenter", (e) => {
+            if (e.pointerType === "mouse") { c.hovered = true; start(); }
+        });
+        viewportEl.addEventListener("pointerleave", (e) => {
+            if (e.pointerType === "mouse") { c.hovered = false; start(); }
+        });
+
+        if ("ResizeObserver" in window) {
+            new ResizeObserver(() => { measure(); wrap(); draw(); }).observe(track);
+        }
+
+        if ("IntersectionObserver" in window) {
+            new IntersectionObserver((entries) => {
+                c.visible = entries[entries.length - 1].isIntersecting;
+                if (c.visible) start();
+            }, { rootMargin: "80px" }).observe(viewportEl);
+        }
+
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && c.visible) start();
+        });
+
+        requestAnimationFrame(() => {
+            measure();
+            wrap();
+            draw();
+            start();
+        });
     }
 
-    document.addEventListener("touchstart", (e) => {
-        const frame = e.target && e.target.closest ? e.target.closest(FRAME_SELECTOR) : null;
-        if (activeFrame && activeFrame !== frame) release();
-        if (frame) { activeFrame = frame; frame.classList.add("tz-zoom-active"); }
-    }, { passive: true });
-
-    document.addEventListener("touchmove", release, { passive: true });
-    document.addEventListener("touchend", release, { passive: true });
-    document.addEventListener("touchcancel", release, { passive: true });
-    window.addEventListener("scroll", release, { passive: true });
-    document.addEventListener("scroll", release, { passive: true, capture: true });
-})();
-
-/* =====================================================================================
-   THREE-DOT MENU + CREDITS POPUP
-===================================================================================== */
-(function initCreditsMenu() {
-    const overlay = document.getElementById("credits-overlay");
-    const dotButtons = document.querySelectorAll(".menu-dots-btn");
-    if (!overlay) return;
-
-    let creditsOpen = false;
-
-    window.openCredits = function () {
-        if (creditsOpen) return;
-        creditsOpen = true;
-        overlay.classList.remove("hidden");
-        lockBodyScroll();
-    };
-    window.closeCredits = function () {
-        if (!creditsOpen) return;
-        creditsOpen = false;
-        overlay.classList.add("hidden");
-        unlockBodyScroll();
-    };
-    window.handleCreditsOverlayClick = function (e) {
-        if (e.target === overlay) window.closeCredits();
-    };
-
-    dotButtons.forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            window.openCredits();
-        });
-    });
-
-    document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape") return;
-        if (creditsOpen) window.closeCredits();
-    });
-})();
+    const rotated = HOME_SOCIAL_ITEMS.length > 3
+        ? [...HOME_SOCIAL_ITEMS.slice(3), ...HOME_SOCIAL_ITEMS.slice(0, 3)]
+        : [...HOME_SOCIAL_ITEMS];
+    setupSocialMarquee(topViewport, HOME_SOCIAL_ITEMS, 1);
+    setupSocialMarquee(bottomViewport, rotated, -1);
+}

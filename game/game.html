@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>CLASH BLADE - T ZERONE Gaming Platform</title>
+<script src="../assets/js/assets-manifest.js"></script>
 <link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="carousel/carousel.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700;800;900&display=swap" rel="stylesheet">
@@ -16,6 +18,7 @@
     <!-- HUD -->
     <header id="hud" class="hud hidden">
       <div class="hud-left">
+        <span class="hud-best-sub">BEST <span id="hud-best">0</span></span>
         <span class="hud-label">SCORE</span>
         <span class="hud-value" id="hud-score">0</span>
         <span class="hud-gold-sub"><span class="gold-dot"></span><span id="hud-gold">0</span></span>
@@ -23,15 +26,15 @@
 
       <div class="hud-center">
         <div class="hud-label hud-wave-label">WAVE <span id="hud-wave">1</span></div>
-        <div class="hp-bar-track">
-          <div class="hp-bar-fill" id="hp-bar-fill"></div>
+        <div class="hp-bar-row">
+          <div class="hp-bar-track">
+            <div class="hp-bar-fill" id="hp-bar-fill"></div>
+          </div>
+          <span class="hp-pct" id="hp-pct">100%</span>
         </div>
       </div>
 
-      <div class="hud-right">
-        <span class="hud-label">BEST</span>
-        <span class="hud-value" id="hud-best">0</span>
-      </div>
+      <div class="hud-right" aria-hidden="true"></div>
     </header>
 
     <button id="pause-btn" class="icon-btn hidden" aria-label="Pause">
@@ -69,28 +72,28 @@
             </linearGradient>
           </defs>
         </svg>
-        <span class="act-tag">BLOCK</span>
+        <span class="act-tag">BLOCK</span><span class="act-key">B</span>
       </button>
       <button id="btn-dash" class="act-btn act-small" aria-label="Dash">
         <div class="cd" id="cd-dash"></div>
         <span class="act-glyph">&#9889;</span>
-        <span class="act-tag">DASH</span>
+        <span class="act-tag">DASH</span><span class="act-key">SHIFT</span>
       </button>
       <button id="btn-heavy" class="act-btn act-small" aria-label="Heavy Attack">
         <div class="cd" id="cd-heavy"></div>
         <span class="act-glyph">&#128296;</span>
-        <span class="act-tag">HEAVY</span>
+        <span class="act-tag">HEAVY</span><span class="act-key">K</span>
       </button>
       <button id="btn-attack" class="act-btn act-big" aria-label="Attack">
         <span class="act-glyph">&#9876;</span>
-        <span class="act-tag">ATTACK</span>
+        <span class="act-tag">ATTACK</span><span class="act-key">J</span>
       </button>
     </div>
 
     <!-- START SCREEN -->
     <section id="screen-start" class="screen active">
       <div class="screen-inner">
-        <img class="brand-logo" id="brand-logo" src="https://raw.githubusercontent.com/TARHIT-T0SVX/All-image-t-z/refs/heads/main/TZERONE_OFFICIAL_LOGO.png" alt="T ZERONE" draggable="false">
+        <img class="brand-logo" id="brand-logo" src="../assets/images/TZERONE_OFFICIAL_LOGO.png" data-asset-key="logo" onerror="this.onerror=null;if(window.TZAssets)this.src=TZAssets.getImageFallback('logo');" alt="T ZERONE" draggable="false">
         <h1 class="game-title">CLASH BLADE</h1>
         <p class="game-tagline">Real-time sword battles on the green fields. Duel waves of warriors, slay epic bosses, become a legend.</p>
 
@@ -299,6 +302,14 @@
 
   </div>
 
+  <script src="carousel/carousel.js"></script>
+  <script src="modules/config.js"></script>
+  <script src="modules/audio.js"></script>
+  <script src="modules/arena.js"></script>
+  <script src="modules/renderer.js"></script>
+  <script src="modules/combat.js"></script>
+  <script src="modules/enemies.js"></script>
+  <script src="modules/ui.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

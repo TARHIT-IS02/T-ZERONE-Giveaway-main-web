@@ -27,10 +27,6 @@ html {
 }
 * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent !important; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 *:focus { outline: none !important; box-shadow: none; }
-/* The global user-select:none above also hits text fields; on mobile that stops the keyboard from
-   tracking/selecting text correctly (a contributor to the double-space text-deletion bug). */
-input, textarea { -webkit-user-select: text; user-select: text; }
-#input-gameid { text-transform: uppercase; }
 
 /* Image download / long-press protection — applies site-wide (logo, mascots, hero,
    dashboard, game section, etc). Suppresses the iOS "Save Image/Copy" long-press
@@ -98,19 +94,22 @@ body.modal-scroll-lock {
 body.app-scroll-locked { overflow: hidden !important; height: 100vh; height: 100dvh; touch-action: none; }
 
 /* Dashboard Absolute scroll freeze override */
-html.dashboard-active { overflow: hidden !important; overscroll-behavior: none; height: 100%; }
-body.dashboard-active { overflow: hidden !important; overscroll-behavior: none; }
-body.dashboard-active #app-container { padding: 0 !important; min-height: 0; }
+html.dashboard-active,
+html.game-active { overflow: hidden !important; overscroll-behavior: none; height: 100%; }
+body.dashboard-active,
+body.game-active { overflow: hidden !important; overscroll-behavior: none; }
+body.dashboard-active #app-container,
+body.game-active #app-container { padding: 0 !important; min-height: 0; }
 
 /* =====================================================================================
    APP SHELL / PAGE CONTAINER
    The single scrolling shell every .view-page lives inside.
 ===================================================================================== */
 
-#app-container { width: 100%; max-width: 480px; padding: 20px; min-height: 100vh; min-height: 100dvh; position: relative; display: flex; flex-direction: column; transition: padding-bottom 0.2s ease; }
+#app-container { width: 100%; max-width: 480px; padding: 20px; min-height: 100vh; position: relative; display: flex; flex-direction: column; transition: padding-bottom 0.2s ease; }
 body.has-bottom-nav #app-container { padding-bottom: 115px; }
 
-.center-stage { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: calc(100vh - 40px); min-height: calc(100dvh - 40px); width: 100%; }
+.center-stage { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: calc(100vh - 40px); width: 100%; }
 .btn-center-wrapper { display: flex; justify-content: center; align-items: center; width: 100%; }
 
 /* =====================================================================================
@@ -118,32 +117,80 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
    Only one .view-page has .active at a time; script.js toggles this class.
 ===================================================================================== */
 
-.view-page { display: none; animation: fadeInAnimation 0.2s cubic-bezier(0.25, 1, 0.5, 1); width: 100%; }
+.view-page { display: none; animation: fadeInAnimation 0.1s ease-out forwards; width: 100%; }
 .view-page.active { display: block; }
-@keyframes fadeInAnimation { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeInAnimation { from { opacity: 0; } to { opacity: 1; } }
+
+
 
 /* =====================================================================================
    DECORATIVE DIVIDERS
 ===================================================================================== */
 
-.neon-divider { border: none; height: 1px; background: linear-gradient(90deg, transparent, #00F2FE, #00A8FF, transparent); margin: 25px auto; width: 90%; opacity: 0.8; }
+.neon-divider {
+  border: none;
+  height: auto;
+  background: transparent;
+  margin: 25px auto;
+  width: 90%;
+  opacity: 0.9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.neon-divider::before,
+.neon-divider::after {
+  content: "";
+  flex: 1;
+  height: 1.5px;
+  border-radius: 999px;
+}
+.neon-divider::before {
+  background: linear-gradient(90deg, transparent, #00A8FF, #00F2FE);
+}
+.neon-divider::after {
+  background: linear-gradient(90deg, #00F2FE, #00A8FF, transparent);
+}
+.neon-divider-diamond {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  transform: rotate(45deg);
+  background: #00F2FE;
+  box-shadow: 0 0 8px rgba(0, 242, 254, 0.85), 0 0 14px rgba(0, 168, 255, 0.55);
+  border-radius: 1px;
+}
 .neon-divider.divider-tight {
   margin-top: -45px;    /* Pulls the line further UP */
   margin-bottom: 10px; /* Adjusts space below the line */
 }
 
+
+
+
+
 /* =====================================================================================
    HEADER / LOGO
 ===================================================================================== */
 
-.logo-header {
-  text-align: center;
-  padding: 2px 0 0 0;
-  position: relative;
+/* Header / Logo */
+
+
+/* Header / Logo */
+.logo-header { 
+  text-align: center; 
+  padding: 2px 0 0 0; 
+  position: relative; 
   top: -25px; /* Adjust this value to move the logo UP (negative) or DOWN (positive) */
 }
 .logo-wrapper { display: inline-block; cursor: default; }
 .main-brand-logo { max-width: 150px; height: auto; filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.5)); }
+
+
+
+
+
 
 /* =====================================================================================
    REGISTRATION STATUS TEXT
@@ -157,6 +204,8 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
    HERO / GIVEAWAY ARTWORK
 ===================================================================================== */
 
+/* Hero / Giveaway */
+
 /* Zero-flash event-state guard: keeps the hero section (Giveaway image/button vs. Ended
    banner) invisible-but-space-reserved until updateEventUiState() has resolved the real
    status (from cache instantly, then confirmed live). Prevents the old bug where the
@@ -166,45 +215,37 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
 /* .hero-content had no layout rule of its own: the giveaway image self-centers via its own
    margin:0 auto, but the CTA button (display:inline-block) had nothing to center it against,
    so it was rendering left-aligned instead of centered under the artwork. */
+.hero-content { text-align: center; }
 
-/* Hero / Giveaway Artwork — structurally attached to the CTA / ENDED banner.
-   The hero is a plain centered flex column with zero gap and no relative offsets, so the
-   artwork always sits flush on top of whatever follows it (CLICK HERE button or the
-   "THE EVENT IS ENDED" banner) at every width, with no drift or detached spacing. */
-.hero-content { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; text-align: center; }
-.giveaway-media-wrapper {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  margin: 0;
-  padding: 0;
-  line-height: 0;
-  font-size: 0;
+/* Hero / Giveaway Artwork Position Configuration */
+.giveaway-media-wrapper { 
+  position: relative; 
+  top: 10px; 
+  z-index: 1; 
+  transform: translateZ(0); 
 }
 
-.giveaway-image-title {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  margin: 0 auto;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4));
-  position: relative;
-  z-index: 1;
+.giveaway-image-title { 
+  max-width: 100%; 
+  height: auto; 
+  display: block; 
+  margin: 0 auto; 
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4)); 
+  z-index: 1; 
+  
+  /* POSITION CONTROL PROPERTIES */
+  position: relative; 
+  top: -10px; /* Adjust this negative value to shift the image HIGHER up */
 }
 
-.hero-content > #home-giveaway-btn,
-.hero-content > .event-ended-display { margin-top: 0; }
-.hero-content > .event-ended-display { width: 100%; }
-.hero-content > .hidden { display: none !important; }
 
 /* Registration-state stacking fix: the CTA must always sit above the giveaway artwork */
 #home-giveaway-btn { position: relative; z-index: 5; }
 
 /* Ended-state stacking fix: character art stays behind, banner/overlays always come forward */
+
+
+
 
 /* =====================================================================================
    EVENT-ENDED BANNER
@@ -213,19 +254,26 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
 .event-ended-display { position: relative; z-index: 999; margin: 0px auto 0 auto; text-align: center; font-size: 1.8rem; font-weight: 800; color: #FF3B30; text-shadow: 0 0 15px rgba(255,59,48,0.5); letter-spacing: 1px; background: rgba(0,0,0,0.4); padding: 15px; border-radius: 12px; border: 1px solid rgba(255,59,48,0.3); animation: pulseAlert 2s infinite; }
 @keyframes pulseAlert { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.4); } 70% { box-shadow: 0 0 0 15px rgba(255, 59, 48, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); } }
 
+
+
+
+
 /* =====================================================================================
    BUTTONS — SHARED + VARIANTS
    Base .btn plus every color/size variant used across the app.
 ===================================================================================== */
 
+/* Buttons */
 .btn { font-weight: 800; border: none; border-radius: 24px; padding: 15px 35px; font-size: 1.1rem; cursor: pointer; text-align: center; transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease; display: inline-block; letter-spacing: 0.5px; will-change: transform; }
 .btn:active { transform: scale(0.92) !important; box-shadow: none !important; }
 
+
+
 /* Green CTA Button Configuration */
-.btn-action-green {
-  background-color: #34C759;
-  color: #FFFFFF;
-  box-shadow: 0 6px 25px rgba(52, 199, 89, 0.3);
+.btn-action-green { 
+  background-color: #34C759; 
+  color: #FFFFFF; 
+  box-shadow: 0 6px 25px rgba(52, 199, 89, 0.3); 
   margin-top: 0;
 
   /* ALIGNMENT AND SIZE CORRECTIONS */
@@ -238,6 +286,10 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
   padding: 24px 45px;          /* Increases inner padding for a larger size */
   font-size: 1.25rem;          /* Boosts text size proportionately */
 }
+
+
+
+
 
 .btn-action-green:hover:not(:disabled) { background-color: #30D158; box-shadow: 0 8px 30px rgba(52, 199, 89, 0.5); }
 .btn-secondary-soft { background-color: rgba(255, 255, 255, 0.1); color: #E2E2EC; border: 1px solid rgba(255, 255, 255, 0.15); width: 100%; }
@@ -252,6 +304,7 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
 .btn-sm { padding: 8px 18px; font-size: 0.9rem; border-radius: 14px; }
 .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
 
+
 /* =====================================================================================
    PULSE / ATTENTION ANIMATIONS
 ===================================================================================== */
@@ -265,10 +318,12 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
    REGISTRATION COUNTDOWN TIMER
 ===================================================================================== */
 
+/* Registration Timer */
 .reg-timer-wrapper {
   display: grid;
   grid-template-rows: 1fr;
   opacity: 1;
+  will-change: grid-template-rows, opacity, transform;
   transition: grid-template-rows 0.45s cubic-bezier(0.25, 1, 0.5, 1),
               opacity 0.3s ease,
               transform 0.35s cubic-bezier(0.25, 1, 0.5, 1);
@@ -284,7 +339,7 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
   pointer-events: none;
 }
 .reg-timer-wrapper.timer-collapsed .reg-timer-section,
-.reg-timer-wrapper.timer-collapsed .neon-divider { margin: 0; padding: 0; border: none; height: 0; }
+.reg-timer-wrapper.timer-collapsed .neon-divider { margin: 0; padding: 0; border: none; height: 0; overflow: hidden; opacity: 0; }
 
 .reg-timer-section { text-align: center; }
 .reg-timer-row { display: flex; align-items: flex-start; justify-content: center; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
@@ -297,7 +352,8 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
    HOME CAROUSEL (LATEST PRIZE / NOTICE)
 ===================================================================================== */
 
-.swipe-carousel-wrapper { width: 100%; position: relative; overflow: visible; padding: 0 4px 5px; }
+/* Carousel */
+.swipe-carousel-wrapper { width: 100%; position: relative; overflow: visible; padding: 0; }
 /* NOTE: overflow-x:auto forces the browser to also compute overflow-y as "auto" (a CSS spec quirk),
    which was clipping the Latest Prize / Notice card's box-shadow at the top/bottom of the scrollport.
    Fix: give the track extra bottom padding (beyond the shadow's full offset+blur reach) so the
@@ -307,15 +363,42 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
    nothing instead of falling through to page scroll. pan-x pan-y lets the browser's
    native gesture recognizer keep BOTH axes live and pick direction from the swipe
    itself: horizontal drag scrolls the track, vertical drag scrolls the page. */
-.swipe-carousel-track { display: flex; overflow-x: auto; overflow-y: visible; scroll-snap-type: x mandatory; gap: 15px; padding: 20px 0 40px; scrollbar-width: none; scroll-behavior: smooth; will-change: scroll-position; transform: translateZ(0); touch-action: pan-x pan-y; contain: layout paint; overscroll-behavior-x: contain; }
+.swipe-carousel-track { display: flex; overflow-x: auto; overflow-y: visible; scroll-snap-type: x mandatory; gap: 36px; padding: 18px 18px 36px; scroll-padding-inline: 18px; scrollbar-width: none; scroll-behavior: smooth; will-change: scroll-position; transform: translateZ(0); touch-action: pan-x pan-y; }
 .swipe-carousel-track::-webkit-scrollbar { display: none; }
 .carousel-slide { min-width: 100%; scroll-snap-align: center; }
 
 .slider-arrow { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.08); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.15); border-radius: 50%; width: 40px; height: 40px; display: flex; justify-content: center; align-items: center; color: rgba(255,255,255,0.85); cursor: pointer; z-index: 10; transition: opacity 0.2s ease; outline: none; }
 /* Permanently translucent glassmorphism — hover/active/focus never darken the button */
 .slider-arrow:hover, .slider-arrow:active, .slider-arrow:focus, .slider-arrow:focus-visible { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.85); }
-.slider-arrow.left { left: 10px; }
-.slider-arrow.right { right: 10px; }
+.slider-arrow.left { left: 16px; }
+.slider-arrow.right { right: 16px; }
+
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: -18px;
+  margin-bottom: 10px;
+  min-height: 8px;
+}
+.carousel-dots.hidden { display: none; }
+.carousel-dot {
+  width: 5px;
+  height: 5px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease, opacity 0.35s ease;
+}
+.carousel-dot:hover { background: rgba(255, 255, 255, 0.55); }
+.carousel-dot.active {
+  width: 16px;
+  background: #FFFFFF;
+  box-shadow: none;
+}
 .slider-arrow.hidden { opacity: 0; pointer-events: none; }
 
 .latest-prize-section { text-align: center; }
@@ -326,12 +409,12 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
 .prize-image { width: 100%; height: 100%; border-radius: 24px; display: block; object-fit: cover; }
 /* Caption gradient opacity is controlled by this variable — change the number (0 to 1) to make it darker/lighter */
 :root { --caption-gradient-opacity: 0.55; }
-.prize-caption-overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 18px 14px; background: linear-gradient(to top, rgba(0,0,0,var(--caption-gradient-opacity)) 0%, rgba(0,0,0,calc(var(--caption-gradient-opacity) * 0.65)) 55%, rgba(0,0,0,0) 100%); pointer-events: none; }
+.prize-caption-overlay { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 30px 18px 14px; background: linear-gradient(to top, rgba(0,0,0,var(--caption-gradient-opacity)) 0%, rgba(0,0,0,calc(var(--caption-gradient-opacity) * 0.65)) 55%, rgba(0,0,0,0) 100%); pointer-events: none; }
 .prize-caption { font-weight: 600; font-size: 0.95rem; margin: 0; color: #FFFFFF; text-align: left; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
 /* Fallback placeholder for any prize image slot with no uploaded image (Latest Prize, Past Prizes, See More) — reuses the same icon style as the Creator Badge placeholder for visual consistency, at 50% opacity. */
 .prize-fallback-placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.02); }
-.prize-fallback-placeholder svg { width: 32%; height: 32%; max-width: 70px; max-height: 70px; opacity: 0.5; }
+.prize-fallback-placeholder svg, .prize-fallback-placeholder img { width: 32%; height: 32%; max-width: 70px; max-height: 70px; opacity: 0.5; }
 
 /* =====================================================================================
    PAST PRIZES GRID (HOME PREVIEW)
@@ -341,7 +424,7 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
 .past-prize-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .past-prize-cell-container { display: flex; flex-direction: column; align-items: center; width: 100%; }
 .past-prize-cell { position: relative; aspect-ratio: 1 / 1; border-radius: 20px; overflow: hidden; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); display: flex; align-items: center; justify-content: center; width: 100%; contain: layout paint; transform: translateZ(0); box-shadow: 0 12px 26px -8px rgba(0, 0, 0, 0.4), 0 4px 10px -3px rgba(0, 0, 0, 0.25); }
-.past-prize-cell-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 8px; font-size: 0.7rem; color: #FFFFFF; text-align: left; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(to top, rgba(0,0,0,var(--caption-gradient-opacity)) 0%, rgba(0,0,0,calc(var(--caption-gradient-opacity) * 0.65)) 55%, rgba(0,0,0,0) 100%); pointer-events: none; }
+.past-prize-cell-caption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 22px 12px 8px; font-size: 0.7rem; color: #FFFFFF; text-align: left; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(to top, rgba(0,0,0,var(--caption-gradient-opacity)) 0%, rgba(0,0,0,calc(var(--caption-gradient-opacity) * 0.65)) 55%, rgba(0,0,0,0) 100%); pointer-events: none; }
 .past-prize-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
 .empty-cell { color: #A5A6B9; font-size: 0.9rem; font-weight: 600; text-align: center; padding: 10px; }
 .see-more-cell { cursor: pointer; font-weight: 800; letter-spacing: 0.5px; color: #FFFFFF; background: rgba(255, 255, 255, 0.08); transition: background 0.2s ease, transform 0.15s ease; padding: 16px; text-align: center; display: flex; align-items: center; justify-content: center; flex-direction: column;}
@@ -384,7 +467,7 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
 .see-more-cell-item { position: relative; display: block; width: 100%; border-radius: 18px; overflow: hidden; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); transition: transform 0.1s ease; contain: layout paint; }
 .see-more-cell-item:active { transform: scale(0.96); }
 .see-more-img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; cursor: pointer; }
-.see-more-caption-overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 24px 12px 10px; background: linear-gradient(to top, rgba(0,0,0,var(--caption-gradient-opacity)) 0%, rgba(0,0,0,calc(var(--caption-gradient-opacity) * 0.65)) 55%, rgba(0,0,0,0) 100%); pointer-events: none; }
+.see-more-caption-overlay { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 24px 12px 10px; background: linear-gradient(to top, rgba(0,0,0,var(--caption-gradient-opacity)) 0%, rgba(0,0,0,calc(var(--caption-gradient-opacity) * 0.65)) 55%, rgba(0,0,0,0) 100%); pointer-events: none; }
 .see-more-caption { font-size: 0.82rem; color: #FFFFFF; text-align: left; font-weight: 600; margin: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 /* Image Preview Modal Specifics */
 .preview-modal-card { max-width: 90vw !important; width: auto !important; background: transparent !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
@@ -397,7 +480,7 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
 ===================================================================================== */
 
 /* Creator Badge — bounded strictly between its two divider lines, ratio driven live from Admin Panel */
-.creator-badge-wrapper { display: flex; justify-content: center; padding: 6px 0; overflow: hidden; }
+.creator-badge-wrapper { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 6px 0; overflow: hidden; }
 .creator-badge-frame { position: relative; width: 150px; max-width: 60%; aspect-ratio: 1 / 1; border-radius: 16px; overflow: hidden; background: transparent; border: none; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4)); }
 .creator-badge-placeholder { opacity: 0.55; width: 55%; height: 55%; }
 .creator-badge-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 16px; }
@@ -469,61 +552,59 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
   --success-mascot-left: 41%;     /* Horizontal position */
 }
 
-.premium-success-panel {
-  /* Same surface as the Dashboard panel (.glass-form-panel + .max-width-dashboard) */
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  position: relative;
-  overflow: visible;
+
+
+.premium-success-panel { 
+  background: rgba(255, 255, 255, 0.04); 
+  border: 1px solid rgba(255, 255, 255, 0.08); 
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3); 
+  position: relative; 
+  overflow: visible; 
   margin-top: 90px; /* Reduced from 130px to pull the box higher */
   padding-top: 40px;  /* Reduced from 70px to make the box shorter from top */
   padding-bottom: 15px; /* Added to make the box tighter at the bottom */
-  transform: scale(var(--success-box-scale));
-  transform-origin: center top;
+  transform: scale(var(--success-box-scale)); 
+  transform-origin: center top; 
 }
+
+
+
 
 .success-mascot-wrapper { position: absolute; top: var(--success-mascot-top); left: var(--success-mascot-left); transform: translateX(-50%); width: var(--success-mascot-width); pointer-events: none; z-index: 5; }
 .success-mascot-img { width: var(--success-mascot-scale); height: auto; display: block; filter: drop-shadow(0 8px 15px rgba(0, 0, 0, 0.4)); }
-.success-icon-wrapper { margin-bottom: 12px; display: flex; justify-content: center; }
-/* Draw-on circle + check animation (ported from the reference "Upload complete" animation) */
-.ok-anim { display: block; width: 92px; height: 92px; margin: 6px auto 10px; }
-.ok-anim .c { fill: rgba(57, 255, 20, 0.12); stroke: #39FF14; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 227; stroke-dashoffset: 227; }
-.ok-anim .k { fill: none; stroke: #39FF14; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 52; stroke-dashoffset: 52; }
-#page-success.active .ok-anim { animation: okPop 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
-#page-success.active .ok-anim .c { animation: okDraw 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s forwards; }
-#page-success.active .ok-anim .k { animation: okDraw 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.6s forwards; }
-@keyframes okDraw { to { stroke-dashoffset: 0; } }
-@keyframes okPop { from { transform: scale(0.6); opacity: 0; } }
-
+.success-icon-wrapper { margin-bottom: 5px; animation: bounceIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
 @keyframes bounceIn { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-.success-main-title { display: flex; flex-direction: column; align-items: center; color: #39FF14; line-height: 1.1; margin-bottom: 12px; text-align: center; }
-.success-line-1 { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.32em; padding-left: 0.32em; opacity: 0.9; }
-.success-line-2 { font-size: 2.1rem; font-weight: 800; letter-spacing: 0.08em; padding-left: 0.08em; margin-top: 4px; }
-.success-sub-title { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.1em; line-height: 1.5; color: #E2E2EC; margin: 0 auto 14px; max-width: 290px; }
-.success-desc { font-size: 0.88rem; line-height: 1.6; color: #A5A6B9; margin: 0 auto 22px; max-width: 320px; font-weight: 500; }
+.success-main-title { display: flex; flex-direction: column; align-items: center; color: #39FF14; line-height: 1.1; margin-bottom: 8px; text-align: center; }
+.success-line-1 { font-size: 1.4rem; letter-spacing: 2px; }
+.success-line-2 { font-size: 2.2rem; font-weight: 800; letter-spacing: 1px; }
+.success-sub-title { font-size: 1rem; color: #FFFFFF; margin-bottom: 15px; }
+.success-desc { font-size: 0.9rem; color: #A5A6B9; margin-bottom: 25px; font-weight: 600; }
 
+
+
+
+.social-box-widget { display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.full-w-btn { width: 100%; justify-content: center; }
+.social-box-widget .full-w-btn { width: auto; flex: 1 1 130px; padding: 14px 10px; font-size: 0.95rem; }
 .top-space-btn { margin-top: 15px; }
 
-/* Success page: pull the Back button tight under the social icons */
-
+/* Success page: pull the social cluster and Back button into one tight, unified group */
+#page-success .social-box-widget { margin-bottom: 8px; }
 #page-success .back-btn-styled.top-space-btn { margin-top: 8px; }
+
+.pro-social-btn { padding: 14px 44px; border-radius: 14px; font-size: 1rem; font-weight: 800; letter-spacing: 0.5px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); position: relative; overflow: hidden; border: 1px solid transparent; }
+.pro-social-btn:hover { transform: translateY(-3px); box-shadow: 0 12px 25px rgba(0,0,0,0.5); }
+.pro-social-btn.fb-btn { background: linear-gradient(135deg, #1877F2, #0C5CBF); border-color: rgba(24, 119, 242, 0.4); }
+.pro-social-btn.yt-btn { background: linear-gradient(135deg, #FF0000, #B30000); border-color: rgba(255, 0, 0, 0.4); }
 
 /* =====================================================================================
    DASHBOARD — LAYOUT SHELL
 ===================================================================================== */
 
-/* Dashboard strictly defined bounds.
-   The Dashboard page is pinned to the viewport (position:fixed) between the top edge and
-   the floating bottom nav, so neither the page nor the card can move with document scroll.
-   Only .players-scroller inside the card scrolls. The mascot's reserved headroom is
-   --dash-mascot-reserve (measured from the real image height by script.js, with a
-   proportional fallback here), so nothing relies on a hardcoded per-device pixel offset. */
+/* Dashboard strictly defined bounds */
 :root {
-  --dash-nav-height: 66px;  /* measured live from the real nav bar by script.js */
-  --dash-nav-gap: 27px;     /* card-bottom to nav-top gap, matched to the reference screenshot */
+  --dash-nav-height: 66px;
+  --dash-nav-gap: 27px;
   --dash-nav-space: calc(18px + var(--dash-nav-height) + var(--dash-nav-gap));
   --dash-mascot-reserve: calc(var(--dash-mascot-width) * 0.6);
 }
@@ -552,7 +633,6 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
   flex-direction: column;
   justify-content: flex-end;
   align-items: stretch;
-  /* Card top sits at ~26% of the viewport (reference position); never less than the mascot needs. */
   padding: max(26vh, calc(var(--dash-mascot-reserve) + 12px)) 0 0;
   padding-top: max(26dvh, calc(var(--dash-mascot-reserve) + 12px));
 }
@@ -571,8 +651,7 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
   bottom: auto;
   left: auto;
   overflow: visible;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: rgba(34, 34, 56, 0.86);
   /* Enables the smooth upward nudge applied by setupKeyboardAvoidance() in script.js
      when #public-search-bar is focused and the soft keyboard opens (body scroll is
      locked on the Dashboard, so this transform is what makes the search bar glide
@@ -657,7 +736,7 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
 ===================================================================================== */
 
 .public-tabs-nav { display: flex; gap: 10px; margin-bottom: 15px; background: rgba(0,0,0,0.15); padding: 6px; border-radius: 14px; flex-shrink: 0; }
-.p-tab-btn { flex: 1; background: transparent; border: none; color: #A5A6B9; padding: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; border-radius: 10px; transition: background-color 0.2s ease, color 0.2s ease; }
+.p-tab-btn { flex: 1; background: transparent; border: none; color: #A5A6B9; padding: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; border-radius: 10px; transition: all 0.2s ease; }
 .p-tab-btn.active { background-color: rgba(255, 255, 255, 0.15); color: #FFFFFF; }
 .public-tab-content { display: none; flex-direction: column; flex: 1; overflow: hidden; min-height: 0; }
 .public-tab-content.active { display: flex; }
@@ -691,8 +770,36 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
   margin-left: 0;
 }
 
-.search-input-container { flex-shrink: 1; }
+.search-input-container { position: relative; flex-shrink: 1; }
 .search-filter-row .search-input-container { flex: 1 1 auto; margin: 0; }
+.search-placeholder-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  color: #A5A6B9;
+  font-weight: 700;
+  font-size: 1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 0 14px;
+  transition: opacity 0.14s ease, visibility 0.14s ease;
+}
+.search-inline-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: block;
+  opacity: 0.9;
+}
+.search-input-container input:not(:placeholder-shown) + .search-placeholder-overlay {
+  opacity: 0;
+  visibility: hidden;
+}
+
 
 /* "SEARCH NAME OR ID" input — same treatment: explicit !important width/height (55px
    matches the NEW button so both stay visually aligned in the row) and position:relative
@@ -708,7 +815,7 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
   background-color: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 14px;
-  padding: 14px 20px;
+  padding: 14px 18px;
   color: #FFFFFF;
   font-weight: 700;
   text-align: center;
@@ -749,6 +856,7 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
    MODAL SHELL (SHARED — ALERT / WINNER / PREVIEW / COUNTRY)
 ===================================================================================== */
 
+/* Modals */
 .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(10, 10, 18, 0.85); backdrop-filter: blur(8px); z-index: 1000; display: flex; justify-content: center; align-items: center; padding: 20px; }
 .modal-overlay.hidden { display: none !important; }
 #custom-alert-overlay { z-index: 9999; }
@@ -828,12 +936,87 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
 }
 .btn-apply-code { flex: 1 1 50%; width: 50%; min-width: 0; margin: 0; box-sizing: border-box; padding: var(--apply-btn-padding); font-size: var(--apply-btn-font-size); border-radius: var(--apply-btn-radius); min-width: 0 !important; }
 
+
+#page-game.active {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 480px;
+  height: 100vh;
+  height: 100dvh;
+  padding: calc(env(safe-area-inset-top, 0px) + 20px) 20px var(--dash-nav-space);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: none;
+  z-index: 1;
+}
+#page-game .swipe-carousel-wrapper {
+  overflow: visible;
+}
+#page-game .swipe-carousel-track {
+  padding-bottom: 24px;
+  overflow-y: visible;
+}
+#page-game .latest-prize-section {
+  padding-bottom: 6px;
+}
+#game-start-btn {
+  display: block;
+  margin: 8px auto 0;
+}
+@media (min-width: 960px) {
+  html.dashboard-active,
+  html.game-active,
+  body.dashboard-active,
+  body.game-active {
+    overflow: auto !important;
+    height: auto !important;
+  }
+  body.dashboard-active #app-container,
+  body.game-active #app-container {
+    padding: 96px 40px 48px !important;
+    min-height: 100dvh !important;
+  }
+  #page-dashboard.active,
+  #page-game.active {
+    position: static;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    overflow: visible;
+  }
+  #page-dashboard .center-stage {
+    padding-top: 0;
+  }
+  #page-game .swipe-carousel-wrapper {
+    container-type: normal;
+    display: block;
+    padding: 0;
+  }
+  #page-game .prize-card {
+    width: 100%;
+  }
+  #game-start-btn {
+    top: 0;
+    margin-top: 16px;
+  }
+}
+
 /* =====================================================================================
    FOOTER
 ===================================================================================== */
 
+/* Footer */
 .main-footer { margin-top: 35px; text-align: center; padding-bottom: 15px; }
-
+.social-links { display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; }
+.social-btn { font-weight: 700; font-size: 0.9rem; text-decoration: none; padding: 10px 20px; border-radius: 20px; display: inline-flex; align-items: center; gap: 8px; transition: transform 0.1s ease; will-change: transform; }
+.social-btn:active { transform: scale(0.95); }
+.fb-btn { background-color: #1877F2; color: #FFFFFF; }
+.yt-btn { background-color: #FF0000; color: #FFFFFF; }
 .copyright { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 8px; color: #FFFFFF; }
 .footer-tagline { font-weight: 600; font-size: 0.75rem; color: #A5A6B9; letter-spacing: 0.2px; }
 
@@ -841,8 +1024,136 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
    BOTTOM NAVIGATION BAR
 ===================================================================================== */
 
+
+/* Home footer dual infinite social marquees (T ZERONE neon-dark theme) */
+.home-social-marquee-section {
+  width: 100%;
+  margin: 0 auto 20px;
+}
+.social-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  padding: 2px 0;
+}
+.social-wrap::before,
+.social-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12%;
+  z-index: 2;
+  pointer-events: none;
+}
+.social-wrap::before {
+  left: 0;
+  background: linear-gradient(90deg, #1B1B30 0%, rgba(27, 27, 48, 0.78) 42%, rgba(27, 27, 48, 0) 100%);
+}
+.social-wrap::after {
+  right: 0;
+  background: linear-gradient(270deg, #1B1B30 0%, rgba(27, 27, 48, 0.78) 42%, rgba(27, 27, 48, 0) 100%);
+}
+.social-marquee-viewport {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  padding: 8px 0;
+  contain: layout style;
+}
+.social-marquee-viewport.is-dragging {
+  cursor: grabbing;
+}
+.social-marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.social-pill-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 174px;
+  height: 54px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, rgba(40, 40, 68, 0.94), rgba(26, 26, 46, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 4px 12px rgba(0, 0, 0, 0.28);
+  transition: border-color 0.2s ease, background 0.2s ease;
+  text-align: left;
+  text-decoration: none;
+  color: #FFFFFF;
+  flex-shrink: 0;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+@media (hover: hover) {
+  .social-pill-card:hover {
+    border-color: rgba(0, 242, 254, 0.48);
+    background: linear-gradient(145deg, rgba(48, 50, 84, 0.98), rgba(30, 32, 56, 0.98));
+  }
+  .social-pill-card:hover .social-pill-icon {
+    border-color: rgba(0, 242, 254, 0.45);
+    color: #00F2FE;
+  }
+}
+.social-pill-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #E2E6F3;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.social-pill-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.social-pill-meta {
+  min-width: 0;
+  flex: 1;
+}
+.social-pill-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.social-pill-handle {
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin-top: 2px;
+  color: #A5A6B9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Fixed Bottom Nav */
-.bottom-nav-bar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); width: calc(100% - 40px); max-width: 440px; background: rgba(40, 40, 64, 0.75); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.1); border-radius: 26px; display: flex; justify-content: space-around; align-items: center; padding: 6px; box-shadow: 0 15px 35px rgba(0,0,0,0.45); z-index: 500; }
+.bottom-nav-bar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); width: calc(100% - 40px); max-width: 440px; background: rgba(40, 40, 64, 0.75); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.1); border-radius: 26px; display: flex; justify-content: space-around; align-items: center; padding: 6px; box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.22); z-index: 500; }
 
 /* =====================================================================================
    DOWNLOAD NOTIFICATION BANNER (Past Prizes / Winner History image downloads)
@@ -882,13 +1193,15 @@ body.has-bottom-nav #app-container { padding-bottom: 115px; }
 .tz-dl-spinner-svg { animation: tzDlSpin 0.85s linear infinite; transform-origin: center; }
 @keyframes tzDlSpin { to { transform: rotate(360deg); } }
 
+.bottom-nav-bar { transition: transform 0.2s ease, opacity 0.2s ease; }
 .bottom-nav-bar.hidden { display: none !important; }
+
 /* flex:1 makes each tab fill its whole slot in the bar, so the entire slot area
    (not just the icon's tight padding) registers taps reliably. */
 .nav-tab-btn { background: transparent; border: none; padding: 16px 30px; border-radius: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s ease, transform 0.15s ease; flex: 1; }
-.nav-tab-btn svg { width: 22px; height: 22px; opacity: 0.5; transition: opacity 0.2s ease; display: block; }
+.nav-tab-btn svg, .nav-tab-btn img.nav-tab-icon { width: 22px; height: 22px; opacity: 0.5; transition: opacity 0.2s ease; display: block; }
 .nav-tab-btn.active { background: rgba(255,255,255,0.14); }
-.nav-tab-btn.active svg { opacity: 1; }
+.nav-tab-btn.active svg, .nav-tab-btn.active img.nav-tab-icon { opacity: 1; }
 .nav-tab-btn:active { transform: scale(0.9); }
 
 .hidden { display: none !important; }
@@ -921,18 +1234,19 @@ img.img-loading { animation: skeletonPulse 1.5s infinite ease-in-out; background
    (Latest Prize, Past Prizes, Notice) per the requested upgrade. Reuses the exact
    gradient/timing/easing from the Gaming card so the loop is identical everywhere.
    border-radius: inherit keeps the sweep clipped tight to each card's own corners. */
-.prize-image-frame::before,
-.past-prize-cell::before,
-.see-more-cell-item::before,
+.prize-image-frame.has-shine::before,
+.past-prize-cell.has-shine::before,
+.see-more-cell-item.has-shine::before,
 .full-preview-frame::before,
-.winner-modal-prize-box::before {
+.winner-modal-prize-box.has-shine::before {
   content: '';
   position: absolute;
-  top: 0;
+  top: -15%;
   left: 0;
   width: 100%;
-  height: 100%;
-  border-radius: inherit;
+  height: 130%;
+  border-radius: 0;
+  z-index: 2;
   background: linear-gradient(
     120deg,
     transparent 0%,
@@ -944,6 +1258,7 @@ img.img-loading { animation: skeletonPulse 1.5s infinite ease-in-out; background
   transform: translate3d(-150%, 0, 0) skewX(-25deg);
   animation: gameShineSweep 4s infinite cubic-bezier(0.4, 0.0, 0.2, 1);
   pointer-events: none;
+  will-change: transform;
 }
 
 /* =====================================================================================
@@ -965,6 +1280,7 @@ img.img-loading { animation: skeletonPulse 1.5s infinite ease-in-out; background
 ===================================================================================== */
 
 /* Smoothness touches: faster tap response for frequently-tapped controls */
+.btn, .nav-tab-btn, .slider-arrow, .country-btn, .copy-id-btn, .modal-close-x, .p-tab-btn { touch-action: manipulation; }
 
 /* FIX: this selector list used to also carry a blanket `will-change: transform`. That's
    fine for the handful of fixed chrome elements (nav bar, arrows) but .winner-card-item
@@ -978,6 +1294,7 @@ img.img-loading { animation: skeletonPulse 1.5s infinite ease-in-out; background
    RESPONSIVE OVERRIDES (SMALL SCREENS)
 ===================================================================================== */
 
+/* Responsive */
 @media (max-width: 380px) {
     .reg-timer-value { min-width: 50px; font-size: 1.4rem; padding: 12px 10px; }
     .reg-timer-colon { margin-top: 34px; }
@@ -1002,7 +1319,7 @@ img.img-loading { animation: skeletonPulse 1.5s infinite ease-in-out; background
     position: fixed;
     top: 0;
     left: 0;
-    width: 100%;
+    width: 100vw;
     height: 100vh;
     height: 100dvh;
     z-index: 999999;
@@ -1082,12 +1399,6 @@ img.img-loading { animation: skeletonPulse 1.5s infinite ease-in-out; background
     to   { transform: translate3d(0.334px, 0, 0); }
 }
 
-/* Set by script.js ~0.5s after the fade-out: freezes the wave so nothing keeps animating
-   behind the finished page. Removed again the moment the loader is re-shown. */
-#app-preloader.preloader-idle .wave-rise,
-#app-preloader.preloader-idle .wave-ripple--a,
-#app-preloader.preloader-idle .wave-ripple--b { animation-play-state: paused; }
-
 /* Small status line shown only during the offline/error re-trigger state */
 .preloader-status-text {
     margin-top: 18px;
@@ -1103,226 +1414,39 @@ img.img-loading { animation: skeletonPulse 1.5s infinite ease-in-out; background
 
 .preloader-status-text.visible { opacity: 1; }
 
+@media (prefers-reduced-motion: reduce) {
+    #app-preloader .wave-rise,
+    #app-preloader .wave-ripple--a,
+    #app-preloader .wave-ripple--b {
+        animation: none !important;
+    }
+    #app-preloader .logo-svg--fill {
+        mask-image: none;
+        -webkit-mask-image: none;
+    }
+    #app-preloader .logo-svg--base {
+        opacity: 0;
+    }
+}
 /* =====================================================================================
-   GAME HUB — FIXED, NO-SCROLL LAYOUT (mirrors the Dashboard's pinned-viewport approach)
-   The Game page is pinned to the viewport between the top edge and the floating bottom
-   nav, so it never scrolls. Logo / divider / title / button keep their natural size; the
-   game image takes whatever height is left and is sized as the largest square that fits
-   (container query units), so it fits perfectly on every screen with no overflow.
+   RENDERING PERFORMANCE LAYER
+   Appended last so these rules win on specificity ties without altering any existing
+   design. Nothing here changes how the site LOOKS — it only changes how much work the
+   browser has to redo per frame, which is what separates "smooth" from "laggy" on a
+   mid-range phone.
 ===================================================================================== */
 
-html.game-active { overflow: hidden !important; overscroll-behavior: none; height: 100%; }
-body.game-active { overflow: hidden !important; overscroll-behavior: none; }
-body.game-active #app-container { padding: 0 !important; min-height: 0; }
+/* 1. OFF-SCREEN PAGES
+   This is a single-page app: Home, Dashboard, Form, Confirm, Success, See-More and Game
+   all live in the DOM at once and are swapped with .active. Inactive pages are already
+   display:none, but the moment one is shown the browser has to lay out and paint the
+   whole thing in one blocking chunk — that is the stutter felt when switching tabs.
+   `content-visibility: auto` lets the browser skip rendering work for a subtree until it
+   is needed, and `contain-intrinsic-size` supplies a placeholder size so the scrollbar
+   doesn't jump when it does. */
+/* Inactive pages stay layout-ready for instant zero-latency tab switching */
 
-#page-game.active {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  margin: 0 auto;
-  width: 100%;
-  max-width: 480px;
-  height: 100vh;
-  height: 100dvh;
-  padding: calc(env(safe-area-inset-top, 0px) + 20px) 20px var(--dash-nav-space);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  overscroll-behavior: none;
-  z-index: 1;
-}
-
-/* Logo + divider are IDENTICAL to the Home page: same .logo-header offset (top:-25px,
-   padding-top:2px), same 150px logo, same .divider-tight margins (-45px / 10px), and the
-   same 20px top inset as #app-container on Home. Intentionally no overrides here. */
-#page-game .logo-header,
-#page-game .neon-divider { flex: 0 0 auto; }
-
-/* Remaining space between divider and button. container-type:size lets the image frame be
-   sized from this box's real width/height (cqw / cqh). */
-#page-game .swipe-carousel-wrapper {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: stretch;
-  padding: 0 4px;
-  container-type: size;
-}
-#page-game .swipe-carousel-track {
-  height: 100%;
-  width: 100%;
-  padding: 0;
-  align-items: stretch;
-  overflow-y: hidden;
-  touch-action: pan-x;
-}
-#page-game .carousel-slide {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-#page-game .latest-prize-section {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  /* bottom room so the image's drop-shadow is never clipped by the track */
-  padding-bottom: 18px;
-}
-#page-game .game-title-heading { position: static; top: 0; margin: 0 0 12px; line-height: 1.2; flex: 0 0 auto; }
-
-/* Largest square that fits: limited by width, or by height minus title (~16px+12px) and
-   shadow room (18px). Fallback first for browsers without container query units. */
-#page-game .prize-card {
-  width: min(100%, calc(100dvh - 380px));
-  flex: 0 0 auto;
-}
-@supports (width: 1cqw) {
-  #page-game .prize-card { width: min(100cqw - 8px, 100cqh - 52px); }
-}
-#page-game .prize-image-frame.game-featured-frame {
-  border-radius: 24px;
-  overflow: hidden;
-  box-shadow: 0 12px 26px -8px rgba(0, 0, 0, 0.4), 0 4px 10px -3px rgba(0, 0, 0, 0.25);
-}
-#page-game .game-featured-frame img,
-#page-game .game-featured-frame .prize-fallback-placeholder { border-radius: 24px; }
-
-/* START THE GAME — pinned under the image, a fixed gap above the bottom nav. */
-#game-start-btn {
-  position: relative;
-  top: -14px;
-  flex: 0 0 auto;
-  margin: 4px auto 0;
-  min-width: min(300px, 100%);
-  max-width: 100%;
-  padding: 20px 32px;
-}
-
-@media (max-height: 640px) {
-  #game-start-btn { padding: 15px 28px; font-size: 1.1rem; }
-}
-
-/* =====================================================================================
-   SOCIAL ICON CIRCLES (home footer, submission-success page, credits popup)
-   Static white circle; only the icon picks up its brand colour on hover / tap.
-===================================================================================== */
-.sc-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
-.social-circles { display: flex; justify-content: center; gap: 12px; margin: 0 0 20px; }
-.social-circles a {
-  width: 46px; height: 46px; border-radius: 50%;
-  display: grid; place-items: center; text-decoration: none;
-  background-color: #FFFFFF; color: #2E3D56;
-  border: 1px solid #E3EAF6;
-  box-shadow: 0 8px 16px -8px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.2);
-}
-.social-circles .sc-ico { width: 20px; height: 20px; display: block; fill: currentColor; stroke: none; transition: color .25s ease, fill .25s ease, transform .25s ease; }
-.social-circles .fb { --brand: #1877F2; }
-.social-circles .ig { --brand: #DD2A7B; }
-.social-circles .yt { --brand: #FF0000; }
-.social-circles .tg { --brand: #26A5E4; }
-.social-circles a:focus-visible .sc-ico, .social-circles a:active .sc-ico { color: var(--brand); transform: scale(1.12); }
-.social-circles .ig:focus-visible .sc-ico, .social-circles .ig:active .sc-ico { fill: url(#igGradient); }
-@media (hover: hover) {
-  .social-circles a:hover .sc-ico { color: var(--brand); transform: scale(1.12); }
-  .social-circles .ig:hover .sc-ico { fill: url(#igGradient); }
-}
-#page-success .social-circles { margin: 22px 0 6px; }
-.main-footer .social-circles { margin-bottom: 20px; }
-
-/* =====================================================================================
-   THREE-DOT MENU
-===================================================================================== */
-.menu-dots-btn {
-  position: absolute; top: 24px; right: 0; z-index: 20;
-  width: 40px; height: 40px; padding: 0; border-radius: 50%;
-  display: grid; place-items: center; cursor: pointer;
-  background: rgba(255,255,255,0.08); color: #FFFFFF;
-  border: 1px solid rgba(255,255,255,0.15);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  transition: background .2s ease, transform .1s ease;
-}
-/* Dashboard is a fixed, viewport-pinned page (no .logo-header), so the button is anchored to
-   the page itself at the same visual spot as Home/Game: top 19px, 20px from the right gutter. */
-#page-dashboard > .menu-dots-btn { top: calc(env(safe-area-inset-top, 0px) + 19px); right: 20px; }
-.menu-dots-btn:hover { background: rgba(255,255,255,0.15); }
-.menu-dots-btn:active { transform: scale(0.92); }
-
-/* =====================================================================================
-   CREDITS POPUP (themed to the site's dark / neon-cyan look)
-===================================================================================== */
-#credits-overlay { z-index: 1100; }
-.credits-popup {
-  position: relative; width: 100%; max-width: 380px; max-height: calc(100dvh - 40px); overflow-y: auto;
-  padding: 34px 26px 22px; text-align: center;
-  background: linear-gradient(180deg, #2D2D48 0%, #232338 100%);
-  border: 1px solid rgba(255,255,255,0.12); border-radius: 26px;
-  box-shadow: 0 30px 70px -20px rgba(0,0,0,0.7);
-  animation: modalPopIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
-  scrollbar-width: none; overscroll-behavior: contain;
-}
-.credits-popup::-webkit-scrollbar { display: none; }
-.credits-close {
-  position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
-  display: grid; place-items: center; cursor: pointer;
-  background: rgba(255,255,255,0.08); color: #FFFFFF; transition: background .2s, color .2s;
-}
-.credits-close:hover, .credits-close:active { background: #00A8FF; color: #fff; }
-.credits-logo {
-  width: 70px; height: 70px; margin: 0 auto 18px; display: grid; place-items: center; overflow: hidden;
-  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 20px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-}
-.credits-logo img { width: 96%; height: 96%; object-fit: contain; }
-.credits-title { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.08em; color: #FFFFFF; }
-.credits-bar { width: 44px; height: 4px; margin: 12px auto 20px; border-radius: 4px; background: linear-gradient(90deg, #00F2FE, #00A8FF); }
-.credits-bar-sep { margin: 0 auto 18px; }
-.credits-rows { display: grid; gap: 10px; margin-bottom: 20px; }
-.credits-row {
-  display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px;
-  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.22);
-  color: #C9CAD9; font-size: 0.84rem; font-weight: 500; line-height: 1.45;
-}
-.credits-row b { color: #FFFFFF; font-weight: 700; }
-.credits-chip { flex: none; width: 34px; height: 34px; display: grid; place-items: center; background: rgba(255,255,255,0.08); color: #FFFFFF; border-radius: 11px; }
-.credits-about { margin: 0 0 20px; padding: 0 4px; text-align: left; }
-.credits-about h3 { margin: 0 0 6px; font-size: 0.9rem; font-weight: 700; color: #FFFFFF; }
-.credits-about p { margin: 0; font-size: 0.84rem; font-weight: 500; line-height: 1.65; color: #C9CAD9; }
-.credits-popup .social-circles { margin-bottom: 18px; }
-.credits-copy { margin: 0; font-size: 0.75rem; font-weight: 500; letter-spacing: 0.02em; color: #A5A6B9; }
-
-/* =====================================================================================
-   FEATURED CARD ZOOM (Latest Prize, Notice, Game Hub)
-   GPU-only transform on the image inside its overflow:hidden rounded frame.
-   Desktop: hover. Touch: .tz-zoom-active toggled by script.js while pressed.
-===================================================================================== */
-#home-slider-wrapper .prize-image-frame > img,
-#notice-carousel-track .prize-image-frame > img,
-.game-featured-frame > img {
-  transform: scale(1) translateZ(0);
-  transform-origin: center center;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-@media (hover: hover) and (pointer: fine) {
-  #home-slider-wrapper .prize-image-frame:hover > img,
-  #notice-carousel-track .prize-image-frame:hover > img,
-  .game-featured-frame:hover > img { transform: scale(1.05) translateZ(0); }
-}
-#home-slider-wrapper .prize-image-frame.tz-zoom-active > img,
-#notice-carousel-track .prize-image-frame.tz-zoom-active > img,
-.game-featured-frame.tz-zoom-active > img { transform: scale(1.05) translateZ(0); }
-
-/* =====================================================================================
-   OVERRIDES & RENDERING PERFORMANCE LAYER
-   Loaded last on purpose: every rule here refines a rule defined above. Nothing in this
-   section changes how the site LOOKS — it only reduces the work the browser repeats per frame.
-===================================================================================== */
-
-/* SCROLLING LISTS
+/* 2. SCROLLING LISTS
    The dashboard and winners scrollers can hold hundreds of rows. `contain: layout paint`
    tells the engine that nothing inside can affect geometry outside the box, so a re-render
    of the list cannot trigger a layout pass on the rest of the page. `overscroll-behavior`
@@ -1342,38 +1466,442 @@ body.game-active #app-container { padding: 0 !important; min-height: 0; }
     contain: layout paint;
 }
 
-/* IMAGE STABILITY
+/* 3. CAROUSEL TRACKS
+   Horizontal swipe tracks: keep the pan gesture on the compositor and stop a horizontal
+   flick from bubbling into a vertical page scroll mid-swipe.
+   Scroll snapping is deliberately NOT added here: the arrow buttons already scroll by
+   exactly one clientWidth, and imposing mandatory snapping on top of that can fight the
+   existing scroll logic if a slide is ever not exactly viewport-width. */
+.swipe-carousel-track {
+    contain: layout paint;
+    overscroll-behavior-x: contain;
+}
+
+/* 4. IMAGE STABILITY
    Every dynamic image sits in a fixed-ratio frame. Declaring the ratio on the <img> too
    means the box is reserved before the bytes arrive, so a late-loading prize image can
    never shove the layout around after paint (cumulative layout shift, and a visible jolt). */
 .prize-image,
 .past-prize-thumb,
-.see-more-img,
-.winner-modal-prize-img {
+.see-more-img {
     aspect-ratio: 1 / 1;
     object-fit: cover;
 }
+.winner-modal-prize-img {
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+}
 
-/* INPUT LATENCY
+/* 5. TEXT RENDERING
+   Swap to the fallback face immediately and swap in Poppins when it arrives, rather than
+   holding the text invisible during the webfont fetch. */
+body { text-rendering: optimizeSpeed; }
+
+/* 6. INPUT LATENCY
    `touch-action: manipulation` removes the ~300ms click delay legacy mobile browsers add
    while waiting to see if a tap is a double-tap-to-zoom. This is the single cheapest
    change that makes taps feel instant rather than sluggish. */
-button, a, .btn, .nav-tab-btn, .slider-arrow, .country-btn, .copy-id-btn, .modal-close-x, .p-tab-btn { touch-action: manipulation; }
+button, .btn, .nav-tab-btn, .p-tab-btn, a { touch-action: manipulation; }
 
-/* REDUCED MOTION
-   Honour the OS preference (accessibility + a large win on low-end hardware): one block
-   switches off every infinite loop, entrance animation and transition at once. */
+/* 7. ACCESSIBILITY + PERFORMANCE
+   Honour the OS "reduce motion" preference. This is both an accessibility requirement
+   (animation can trigger vestibular symptoms) and, on low-end hardware, a large win —
+   it disables every infinite loop on the page at once. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
+    *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* =====================================================================================
+   SVG IMG ICON HELPERS (EXTRACTED ASSETS)
+===================================================================================== */
+.popup-icon img { width: 48px; height: 48px; display: block; margin: 0 auto; }
+.tz-banner-icon img, .tz-dl-icon img { width: 22px; height: 22px; display: block; }
+.tz-banner-close-btn img { width: 12px; height: 12px; display: block; }
+.copy-id-btn img { width: 15px; height: 15px; display: block; }
+.modal-close-x img { width: 16px; height: 16px; display: block; }
+.slider-arrow img { width: 24px; height: 24px; display: block; }
+
+/* =====================================================================================
+   MOBILE FLOATING "i" CREDIT BUTTON & DESKTOP STICKY HEADER
+===================================================================================== */
+.desktop-top-header { display: none; }
+
+.mobile-credit-fab {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: 16px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(40, 40, 64, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 500;
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+  touch-action: manipulation;
+}
+.mobile-credit-fab:hover {
+  background: rgba(55, 55, 86, 0.85);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.mobile-credit-fab:active { transform: scale(0.92); }
+.mobile-credit-fab .credit-info-icon { width: 18px; height: 18px; display: block; }
+
+/* =====================================================================================
+   GAME SECTION — EXACT PARITY WITH HOME SECTION
+===================================================================================== */
+.game-featured-frame {
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 12px 26px -8px rgba(0, 0, 0, 0.4), 0 4px 10px -3px rgba(0, 0, 0, 0.25);
+}
+.game-featured-frame img,
+.game-featured-frame .prize-fallback-placeholder { border-radius: 24px; }
+
+/* =====================================================================================
+   DESKTOP / TABLET RESPONSIVE LAYOUT
+   Preserves the mobile experience (< 960px) while giving desktop (>= 960px) a
+   permanent sticky full-width top header and symmetrical multi-column layout.
+===================================================================================== */
+.nav-tab-label { display: none; }
+.home-carousels-grid { display: contents; }
+
+@media (min-width: 768px) {
+  #app-container {
+    max-width: 760px;
+    padding: 28px 32px;
   }
-  #page-success.active .ok-anim .c, #page-success.active .ok-anim .k { stroke-dashoffset: 0; }
-  #app-preloader .wave-rise, #app-preloader .wave-ripple--a, #app-preloader .wave-ripple--b { animation: none !important; }
-  #app-preloader .logo-svg--fill { mask-image: none; -webkit-mask-image: none; }
-  #app-preloader .logo-svg--base { opacity: 0; }
-  .credits-popup { animation: none; }
-  .social-circles .sc-ico, .credits-close { transition: none; }
+  #page-form .glass-form-panel,
+  #page-confirm .glass-form-panel,
+  #page-success .glass-form-panel {
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .max-width-dashboard {
+    max-width: 720px;
+  }
+  .glass-form-panel.see-more-panel {
+    max-width: 760px;
+  }
+  .see-more-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .giveaway-image-title {
+    max-width: 420px;
+  }
+  #page-game .swipe-carousel-wrapper {
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+@media (min-width: 960px) {
+  #app-container {
+    max-width: 1140px;
+    padding: 96px 40px 48px;
+  }
+  body.has-bottom-nav #app-container {
+    padding-top: 96px;
+    padding-bottom: 48px;
+  }
+
+  /* Hide mobile bottom dock & mobile floating "i" button on desktop */
+  .bottom-nav-bar,
+  .mobile-credit-fab {
+    display: none !important;
+  }
+
+  /* Permanent Sticky Full-Width Top Header */
+  .desktop-top-header {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: 72px;
+    z-index: 600;
+    background: rgba(26, 26, 46, 0.84);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.16);
+  }
+  .desktop-header-inner {
+    max-width: 1140px;
+    width: 100%;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .desktop-brand-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 6px 8px 6px 0;
+    text-align: left;
+    transition: opacity 0.2s ease, transform 0.15s ease;
+  }
+  .desktop-brand-btn:hover { opacity: 0.92; }
+  .desktop-brand-btn:active { transform: scale(0.97); }
+  .desktop-header-logo {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    object-fit: cover;
+    display: block;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+  .desktop-brand-text {
+    display: flex;
+    flex-direction: column;
+  }
+  .desktop-brand-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #FFFFFF;
+    line-height: 1.1;
+  }
+  .desktop-brand-subtitle {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    color: #A5A6B9;
+    line-height: 1.2;
+    margin-top: 2px;
+  }
+  .desktop-header-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .desktop-nav-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    padding: 9px 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 0.85rem;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    touch-action: manipulation;
+  }
+  .desktop-nav-btn .desktop-nav-icon {
+    width: 17px;
+    height: 17px;
+    opacity: 0.65;
+    transition: opacity 0.2s ease;
+    display: block;
+  }
+  .desktop-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+  }
+  .desktop-nav-btn:hover .desktop-nav-icon {
+    opacity: 0.9;
+  }
+  .desktop-nav-btn.active {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+  }
+  .desktop-nav-btn.active .desktop-nav-icon {
+    opacity: 1;
+  }
+  .desktop-nav-btn:active { transform: scale(0.95); }
+
+  .desktop-credit-btn {
+    width: 38px;
+    height: 38px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    touch-action: manipulation;
+  }
+  .desktop-credit-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+  .desktop-credit-btn:active { transform: scale(0.92); }
+  .desktop-credit-btn .credit-info-icon {
+    width: 18px;
+    height: 18px;
+    display: block;
+  }
+
+  /* Keep banners clear of the desktop sticky top header */
+  .tz-announcement-banner {
+    top: 86px !important;
+    max-width: 520px !important;
+  }
+  .tz-download-banner {
+    bottom: 24px;
+    max-width: 480px;
+  }
+
+  /* Home Page Desktop Symmetry */
+  .logo-header {
+    top: -10px;
+  }
+  .main-brand-logo {
+    max-width: 180px;
+  }
+  .neon-divider.divider-tight {
+    margin-top: -20px;
+    margin-bottom: 20px;
+  }
+  .neon-divider {
+    width: 100%;
+    margin: 32px auto;
+  }
+  .reg-timer-value {
+    min-width: 82px;
+    padding: 8px 24px;
+    font-size: 1.95rem;
+  }
+  .reg-timer-colon {
+    margin-top: 34px;
+  }
+  .giveaway-image-title {
+    max-width: 440px;
+  }
+  .btn-action-green {
+    min-width: 340px;
+    padding: 22px 52px;
+    font-size: 1.3rem;
+  }
+
+  /* Desktop Home: Latest Prize + Past Prizes side-by-side (no swipe), Notice cleanly below */
+  .home-carousels-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+  .home-carousels-divider {
+    display: block;
+  }
+  #home-slider-wrapper {
+    width: 100%;
+  }
+  #home-slider-wrapper .slider-arrow,
+  #home-carousel-dots {
+    display: none !important;
+  }
+  #home-carousel-track {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 36px;
+    overflow: visible;
+    padding: 18px 14px 32px !important;
+  }
+  #home-carousel-track .carousel-slide {
+    min-width: 0;
+  }
+  #notice-slider-wrapper {
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .creator-badge-frame {
+    width: 170px;
+  }
+
+  /* Dashboard Desktop Layout */
+  #page-dashboard .center-stage {
+    height: calc(100dvh - 144px);
+    align-items: center;
+    padding-bottom: 16px;
+  }
+  .max-width-dashboard {
+    max-width: 920px;
+    height: 86%;
+    max-height: 82vh;
+    top: 44px;
+    padding: 30px 34px;
+  }
+  #public-players-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+    align-content: start;
+    padding-right: 8px;
+  }
+  #public-players-list .player-row-item {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 14px;
+    padding: 12px 16px;
+  }
+  #public-players-list .empty-state-text,
+  #public-players-list .block-skeleton-row {
+    grid-column: 1 / -1;
+  }
+  .winner-card-item {
+    margin-bottom: 0;
+  }
+  #public-winners-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-content: start;
+  }
+  #public-winners-list .empty-state-text,
+  #public-winners-list .block-skeleton-row {
+    grid-column: 1 / -1;
+  }
+
+  /* See More Desktop Grid */
+  .glass-form-panel.see-more-panel {
+    max-width: 900px;
+    padding: 32px;
+  }
+  .see-more-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+  }
+
+  /* Game Section Desktop — Exact parity with Home Section & Notice card */
+  #page-game .swipe-carousel-wrapper {
+    max-width: 520px;
+    margin: 0 auto 10px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+  }
 }

@@ -1,0 +1,246 @@
+/* =====================================================================================
+   T ZERONE — CREDITS MODAL STYLES
+   Natural dark popup card matching the site's modal design (no glassmorphism, no blue
+   highlights or bluish shadows).
+===================================================================================== */
+
+#credit-modal-overlay {
+    z-index: 1050;
+}
+
+.credit-fit {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 390px;
+    flex: none;
+    transform-origin: center center;
+}
+
+.credit-popup {
+    position: relative;
+    width: 100%;
+    padding: 34px 26px 22px;
+    text-align: center;
+    background: #252538;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 26px;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58);
+    animation: creditPopIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes creditPopIn {
+    from { opacity: 0; transform: translateY(16px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+}
+
+.credit-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    outline: none;
+}
+
+.credit-close:hover,
+.credit-close:active {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.22);
+}
+
+.credit-close:active {
+    transform: scale(0.92);
+}
+
+.credit-close img {
+    width: 15px;
+    height: 15px;
+    display: block;
+}
+
+.credit-logo {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 16px;
+    display: grid;
+    place-items: center;
+    background: #1A1A2E;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 20px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
+    overflow: hidden;
+    padding: 0;
+}
+
+.credit-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: inherit;
+}
+
+.credit-title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #FFFFFF;
+}
+
+.credit-bar {
+    width: 48px;
+    height: 4px;
+    margin: 12px auto 18px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #00F2FE, #00A8FF);
+}
+
+.credit-bar.sep {
+    margin: 0 auto 18px;
+}
+
+.credit-rows {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.credit-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    color: #C8C9DC;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+.credit-row b {
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.credit-chip {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 11px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+.credit-chip img {
+    width: 19px;
+    height: 19px;
+    display: block;
+}
+
+.credit-about {
+    margin: 0 0 18px;
+    padding: 0 4px;
+    text-align: left;
+}
+
+.credit-about h2 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: #FFFFFF;
+}
+
+.credit-about p {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.62;
+    color: #A5A6B9;
+}
+
+.credit-social {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.credit-social a {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+    transition: background 0.22s ease, border-color 0.22s ease, transform 0.2s ease, box-shadow 0.22s ease;
+    outline: none;
+}
+
+.credit-social a img {
+    width: 20px;
+    height: 20px;
+    display: block;
+    transition: transform 0.2s ease;
+}
+
+.credit-social a.fb:hover,
+.credit-social a.fb:active {
+    background: #1877F2;
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+.credit-social a.ig:hover,
+.credit-social a.ig:active {
+    background: linear-gradient(45deg, #F58529, #DD2A7B, #8134AF, #515BD4);
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+.credit-social a.yt:hover,
+.credit-social a.yt:active {
+    background: #FF0000;
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+.credit-social a.tg:hover,
+.credit-social a.tg:active {
+    background: #26A5E4;
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+.credit-social a:hover img,
+.credit-social a:active img {
+    transform: scale(1.1);
+}
+
+.credit-copy {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .credit-popup { animation: none; }
+    .credit-social a, .credit-social a img, .credit-close { transition: none; }
+}
